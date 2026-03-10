@@ -1,0 +1,63 @@
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+
+export type UserRole = "USER" | "AGENT" | "ADMIN";
+
+export interface AuthUser {
+  id:      string;
+  email:   string;
+  role:    UserRole;
+  agentId: string | undefined;
+}
+
+interface AuthState {
+  user:         AuthUser | null;
+  accessToken:  string | null;
+  refreshToken: string | null;
+  isLoggedIn:   boolean;
+  setAuth:    (user: AuthUser, accessToken: string, refreshToken: string) => void;
+  setTokens:  (accessToken: string, refreshToken: string) => void;
+  clearAuth:  () => void;
+}
+
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set) => ({
+      user:         null,
+      accessToken:  null,
+      refreshToken: null,
+      isLoggedIn:   false,
+
+      setAuth: (user, accessToken, refreshToken) => {
+        if (typeof document !== "undefined") {
+          document.cookie = `hm-access-token=${accessToken}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+        }
+        set({ user, accessToken, refreshToken, isLoggedIn: true });
+      },
+
+      setTokens: (accessToken, refreshToken) => {
+        if (typeof document !== "undefined") {
+          document.cookie = `hm-access-token=${accessToken}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+        }
+        set((s) => ({ ...s, accessToken, refreshToken }));
+      },
+
+      clearAuth: () => {
+        if (typeof document !== "undefined") {
+          document.cookie = "hm-access-token=; path=/; max-age=0";
+        }
+        set({ user: null, accessToken: null, refreshToken: null, isLoggedIn: false });
+      },
+    }),
+    {
+      name:    "hm-auth",
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({
+        user:         s.user,
+        accessToken:  s.accessToken,
+        refreshToken: s.refreshToken,
+        isLoggedIn:   s.isLoggedIn,
+      }),
+    }
+  )
+);
