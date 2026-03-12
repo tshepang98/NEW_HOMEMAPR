@@ -1,9 +1,37 @@
-import { useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import * as authService from "../services/auth.service";
-import { useAuthStore } from "@/shared/store/auth.store";
-import { useUiStore }   from "@/shared/store/ui.store";
+import { useState, useCallback }  from "react";
+import { useRouter }              from "next/navigation";
+import * as authService           from "../services/auth.service";
+import * as agentService          from "@/modules/agents/services/agent.service";
+import { useAuthStore }           from "@/shared/store/auth.store";
+import { useUiStore }             from "@/shared/store/ui.store";
 import type { RegisterRequest, LoginRequest } from "../types/auth.types";
+
+function decodeJwt(token: string): Record<string, unknown> {
+  try {
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json   = decodeURIComponent(
+      atob(base64).split("").map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join("")
+    );
+    return JSON.parse(json);
+  } catch {
+    return {};
+  }
+}
+
+async function resolveAgentId(jwtAgentId: string | undefined): Promise<string | undefined> {
+  if (jwtAgentId) return jwtAgentId;
+  try {
+    const { data } = await agentService.getMyAgentProfile();
+    const d = data as Record<string, unknown>;
+    if (d?.success === true) {
+      const agent = d.data as Record<string, unknown>;
+      return agent.id as string | undefined;
+    }
+  } catch {
+    // No agent profile — fine
+  }
+  return undefined;
+}
 
 export function useAuth() {
   const [loading, setLoading] = useState(false);
@@ -18,69 +46,106 @@ export function useAuth() {
   const addToast     = useUiStore((s) => s.addToast);
   const router       = useRouter();
 
-  const register = useCallback(async (body: RegisterRequest, redirectTo = "/") => {
+  const register = useCallback(async (body: RegisterRequest, redirectTo = "/dashboard") => {
     setLoading(true);
     setError(null);
     try {
       const { data } = await authService.register(body);
+      const d = data as Record<string, unknown>;
 
-      if (data.success) {
-        setAuth(
-          {
-            id:      data.data.user.id,
-            email:   data.data.user.email,
-            role:    data.data.user.role,
-            agentId: data.data.user.agentId,
-          },
-          data.data.accessToken,
-          data.data.refreshToken
+      if (d?.success !== true) {
+        const err = d?.error as Record<string, unknown> | undefined;
+        setError(
+          (err?.message as string | undefined)
+          ?? (d?.message as string | undefined)
+          ?? "Registration failed."
         );
-        addToast("Account created! Welcome to HomeMapr.", "success");
-        router.push(redirectTo);
-      } else {
-        const msg =
-          "errors" in data && Array.isArray(data.errors) && data.errors.length
-            ? data.errors.map((e: { message: string }) => e.message).join(". ")
-            : "message" in data && typeof data.message === "string"
-            ? data.message
-            : "Registration failed. Please try a different email.";
-        setError(msg);
+        return;
       }
+
+      const inner      = d.data as Record<string, unknown>;
+      const accessTok  = inner.accessToken  as string | undefined;
+      const refreshTok = inner.refreshToken as string | undefined;
+
+      if (!accessTok || !refreshTok) {
+        addToast("Account created! Please sign in.", "success");
+        router.push(`/login?email=${encodeURIComponent(body.email)}`);
+        return;
+      }
+
+      const payload = decodeJwt(accessTok);
+      const userObj = inner.user as Record<string, unknown> | undefined;
+      const agentId = await resolveAgentId(
+        (userObj?.agentId ?? payload.agentId) as string | undefined
+      );
+
+      setAuth(
+        {
+          id:      (userObj?.id    ?? payload.sub)   as string,
+          email:   (userObj?.email ?? payload.email) as string,
+          role:    (userObj?.role  ?? payload.role)  as "BUYER" | "AGENT" | "ADMIN",
+          agentId,
+        },
+        accessTok,
+        refreshTok
+      );
+
+      addToast("Account created! Welcome to HomeMapr.", "success");
+      router.push(redirectTo);
     } catch {
-      setError("Something went wrong. Please check your connection and try again.");
+      setError("Could not reach the server. Please check your connection.");
     } finally {
       setLoading(false);
     }
   }, [setAuth, addToast, router]);
 
-  const login = useCallback(async (body: LoginRequest, redirectTo = "/") => {
+  const login = useCallback(async (body: LoginRequest, redirectTo = "/dashboard") => {
     setLoading(true);
     setError(null);
     try {
       const { data } = await authService.login(body);
+      const d = data as Record<string, unknown>;
 
-      if (data.success) {
-        setAuth(
-          {
-            id:      data.data.user.id,
-            email:   data.data.user.email,
-            role:    data.data.user.role,
-            agentId: data.data.user.agentId,
-          },
-          data.data.accessToken,
-          data.data.refreshToken
+      if (d?.success !== true) {
+        const err = d?.error as Record<string, unknown> | undefined;
+        setError(
+          (err?.message as string | undefined)
+          ?? (d?.message as string | undefined)
+          ?? "Invalid email or password."
         );
-        addToast("Welcome back!", "success");
-        router.push(redirectTo);
-      } else {
-        const msg =
-          "message" in data && typeof data.message === "string"
-            ? data.message
-            : "Invalid email or password.";
-        setError(msg);
+        return;
       }
+
+      const inner      = d.data as Record<string, unknown>;
+      const accessTok  = inner.accessToken  as string | undefined;
+      const refreshTok = inner.refreshToken as string | undefined;
+
+      if (!accessTok || !refreshTok) {
+        setError("Login failed — no tokens returned.");
+        return;
+      }
+
+      const payload = decodeJwt(accessTok);
+      const userObj = inner.user as Record<string, unknown> | undefined;
+      const agentId = await resolveAgentId(
+        (userObj?.agentId ?? payload.agentId) as string | undefined
+      );
+
+      setAuth(
+        {
+          id:      (userObj?.id    ?? payload.sub)   as string,
+          email:   (userObj?.email ?? payload.email) as string,
+          role:    (userObj?.role  ?? payload.role)  as "BUYER" | "AGENT" | "ADMIN",
+          agentId,
+        },
+        accessTok,
+        refreshTok
+      );
+
+      addToast("Welcome back!", "success");
+      router.push(redirectTo);
     } catch {
-      setError("Something went wrong. Please check your connection and try again.");
+      setError("Could not reach the server. Please check your connection.");
     } finally {
       setLoading(false);
     }
@@ -91,7 +156,7 @@ export function useAuth() {
     try {
       await authService.logout();
     } catch {
-      // Always clear local state even if the backend call fails
+      // Always clear local state even if backend call fails
     } finally {
       clearAuth();
       addToast("Signed out successfully.", "info");
@@ -104,24 +169,26 @@ export function useAuth() {
     if (!isLoggedIn || !accessToken) return;
     try {
       const { data } = await authService.getMe();
-      if (data.success) {
+      const d = data as Record<string, unknown>;
+
+      if (d?.success === true) {
+        const userObj = d.data as Record<string, unknown>;
+        const agentId = await resolveAgentId(userObj.agentId as string | undefined);
         setAuth(
           {
-            id:      data.data.id,
-            email:   data.data.email,
-            role:    data.data.role,
-            agentId: data.data.agent?.id,
+            id:      userObj.id    as string,
+            email:   userObj.email as string,
+            role:    userObj.role  as "BUYER" | "AGENT" | "ADMIN",
+            agentId,
           },
           accessToken,
           refreshToken ?? ""
         );
-      } else {
-        clearAuth();
       }
     } catch {
-      clearAuth();
+      console.warn("[restoreSession] failed — keeping existing session");
     }
-  }, [isLoggedIn, accessToken, refreshToken, setAuth, clearAuth]);
+  }, [isLoggedIn, accessToken, refreshToken, setAuth]);
 
   return {
     user,

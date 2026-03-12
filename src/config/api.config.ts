@@ -56,6 +56,8 @@ export const API = {
   },
 
   agents: {
+    me:      `${V1}/agents/me`,
+    list:    `${V1}/agents`,
     create:  `${V1}/agents`,
     byId:    (id: string) => `${V1}/agents/${id}`,
     update:  (id: string) => `${V1}/agents/${id}`,

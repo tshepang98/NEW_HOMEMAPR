@@ -204,7 +204,7 @@ export default function PropertyMap({ properties, onMarkerClick }: PropertyMapPr
       {/* Search this area toggle */}
       <div className="absolute top-3 right-3 z-10">
         <button
-          onClick={() => setUseMapBounds((v: boolean) => !v)}
+          onClick={() => setUseMapBounds(!useMapBounds)}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium shadow-sm border transition-colors ${
             useMapBounds
               ? "bg-gray-900 text-white border-gray-700"

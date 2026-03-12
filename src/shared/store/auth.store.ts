@@ -1,13 +1,15 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
-export type UserRole = "USER" | "AGENT" | "ADMIN";
+export type UserRole = "BUYER" | "AGENT" | "ADMIN";
 
 export interface AuthUser {
-  id:      string;
-  email:   string;
-  role:    UserRole;
-  agentId: string | undefined;
+  id:         string;
+  email:      string;
+  firstName?: string;
+  lastName?:  string;
+  role:       UserRole;
+  agentId?:   string;
 }
 
 interface AuthState {
@@ -15,9 +17,12 @@ interface AuthState {
   accessToken:  string | null;
   refreshToken: string | null;
   isLoggedIn:   boolean;
-  setAuth:    (user: AuthUser, accessToken: string, refreshToken: string) => void;
-  setTokens:  (accessToken: string, refreshToken: string) => void;
-  clearAuth:  () => void;
+  _hydrated:    boolean;
+
+  setAuth:     (user: AuthUser, accessToken: string, refreshToken: string) => void;
+  setTokens:   (accessToken: string, refreshToken: string) => void;
+  clearAuth:   () => void;
+  setHydrated: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -27,6 +32,9 @@ export const useAuthStore = create<AuthState>()(
       accessToken:  null,
       refreshToken: null,
       isLoggedIn:   false,
+      _hydrated:    false,
+
+      setHydrated: () => set({ _hydrated: true }),
 
       setAuth: (user, accessToken, refreshToken) => {
         if (typeof document !== "undefined") {
@@ -58,6 +66,9 @@ export const useAuthStore = create<AuthState>()(
         refreshToken: s.refreshToken,
         isLoggedIn:   s.isLoggedIn,
       }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHydrated();
+      },
     }
   )
 );
