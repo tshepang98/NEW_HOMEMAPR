@@ -1,3 +1,5 @@
+// src/modules/subscriptions/services/subscription.service.ts
+
 import { apiClient } from "@/shared/services/api.client";
 import { API } from "@/config/api.config";
 import type {
@@ -29,6 +31,20 @@ export async function checkListingLimit() {
   );
 }
 
+export async function subscribe(planId: string) {
+  return apiClient<{ success: boolean; message: string } | ApiError>(
+    API.subscriptions.create,
+    { method: "POST", body: JSON.stringify({ planId }), auth: true }
+  );
+}
+
+export async function cancelSubscription(subscriptionId: string) {
+  return apiClient<{ success: boolean; message: string } | ApiError>(
+    API.subscriptions.cancel(subscriptionId),
+    { method: "PATCH", auth: true }
+  );
+}
+
 export async function initiatePayment(body: PaymentInitiateRequest) {
   return apiClient<PaymentInitiateResponse | ApiError>(
     API.payments.initiate,
@@ -36,23 +52,16 @@ export async function initiatePayment(body: PaymentInitiateRequest) {
   );
 }
 
-export async function cancelSubscription() {
-  return apiClient<{ success: boolean; message: string } | ApiError>(
-    API.subscriptions.cancel,
-    { method: "DELETE", auth: true }
-  );
-}
-
 export function submitPayFastForm(payfastData: Record<string, string>) {
-  const form    = document.createElement("form");
-  form.method   = "POST";
-  form.action   = "https://www.payfast.co.za/eng/process";
+  const form  = document.createElement("form");
+  form.method = "POST";
+  form.action = "https://www.payfast.co.za/eng/process";
 
   Object.entries(payfastData).forEach(([key, value]) => {
-    const input   = document.createElement("input");
-    input.type    = "hidden";
-    input.name    = key;
-    input.value   = value;
+    const input = document.createElement("input");
+    input.type  = "hidden";
+    input.name  = key;
+    input.value = value;
     form.appendChild(input);
   });
 

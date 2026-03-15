@@ -15,12 +15,17 @@ export function useMyListings() {
     setError(null);
     try {
       const { data } = await propertyService.getMyListings({ page, limit: 10 });
-      if (data.success) {
-        setListings(data.data.properties);
-        setTotal(data.data.total);
-        setTotalPages(data.data.totalPages);
+      const d = data as unknown as Record<string, unknown>;
+
+      if (d?.success === true) {
+        // API returns { success, data: [...], meta: { total, totalPages, ... } }
+        const items = Array.isArray(d.data) ? (d.data as PropertySummary[]) : [];
+        const meta  = d.meta as Record<string, unknown> | undefined;
+        setListings(items);
+        setTotal((meta?.total as number | undefined) ?? items.length);
+        setTotalPages((meta?.totalPages as number | undefined) ?? 1);
       } else {
-        setError("message" in data ? data.message : "Failed to load your listings.");
+        setError((d?.message as string | undefined) ?? "Failed to load your listings.");
       }
     } catch {
       setError("Could not load your listings. Please try again.");

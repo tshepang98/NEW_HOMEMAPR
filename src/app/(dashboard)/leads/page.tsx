@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Loader2, ChevronDown } from "lucide-react";
 import * as leadService from "@/modules/leads/services/lead.service";
 import { useUiStore }   from "@/shared/store/ui.store";
-import Badge     from "@/shared/components/ui/Badge";
+import Badge      from "@/shared/components/ui/Badge";
 import EmptyState from "@/shared/components/feedback/EmptyState";
 import { usePagination } from "@/shared/hooks/usePagination";
 import type { Lead, LeadStatus } from "@/modules/leads/types/lead.types";
@@ -23,15 +23,18 @@ const STATUS_BADGE_VARIANT: Record<LeadStatus, "info" | "warning" | "success" | 
   CLOSED:    "default",
 };
 
-function StatusDropdown({ lead, onUpdate }: { lead: Lead; onUpdate: (id: string, status: LeadStatus) => void }) {
+function StatusDropdown({
+  lead,
+  onUpdate,
+}: {
+  lead:     Lead;
+  onUpdate: (id: string, status: LeadStatus) => void;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
     <div className="relative">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1"
-      >
+      <button onClick={() => setOpen((v) => !v)} className="flex items-center gap-1">
         <Badge variant={STATUS_BADGE_VARIANT[lead.status]} dot>
           {lead.status.charAt(0) + lead.status.slice(1).toLowerCase()}
         </Badge>
@@ -44,7 +47,9 @@ function StatusDropdown({ lead, onUpdate }: { lead: Lead; onUpdate: (id: string,
             <button
               key={opt.value}
               onClick={() => { onUpdate(lead.id, opt.value); setOpen(false); }}
-              className={`w-full text-left px-3 py-2 text-xs hover:bg-gray-50 transition-colors ${lead.status === opt.value ? "font-semibold text-gray-900" : "text-gray-600"}`}
+              className={`w-full text-left px-3 py-2 text-xs hover:bg-gray-50 transition-colors ${
+                lead.status === opt.value ? "font-semibold text-gray-900" : "text-gray-600"
+              }`}
             >
               {opt.label}
             </button>
@@ -69,12 +74,17 @@ export default function LeadsPage() {
     setLoading(true);
     try {
       const { data } = await leadService.getLeads(page, 20);
-      if (data.success) {
-        setLeads(data.data.leads);
-        setTotal(data.data.total);
-        setTotalPages(data.data.totalPages);
+      const d = data as unknown as Record<string, unknown>;
+
+      if (d?.success === true) {
+        // API returns { success, data: [...], meta: { total, totalPages, ... } }
+        const items = Array.isArray(d.data) ? (d.data as Lead[]) : [];
+        const meta  = d.meta as Record<string, unknown> | undefined;
+        setLeads(items);
+        setTotal((meta?.total      as number | undefined) ?? items.length);
+        setTotalPages((meta?.totalPages as number | undefined) ?? 1);
       } else {
-        setError("message" in data ? data.message : "Failed to load leads.");
+        setError((d?.message as string | undefined) ?? "Failed to load leads.");
       }
     } catch {
       setError("Could not load leads.");
@@ -88,7 +98,8 @@ export default function LeadsPage() {
   async function handleStatusUpdate(id: string, status: LeadStatus) {
     try {
       const { data } = await leadService.updateLeadStatus(id, { status });
-      if (data.success) {
+      const d = data as unknown as Record<string, unknown>;
+      if (d?.success === true) {
         setLeads((prev) => prev.map((l) => l.id === id ? { ...l, status } : l));
         addToast("Lead status updated.", "success");
       } else {
@@ -164,15 +175,37 @@ export default function LeadsPage() {
 
           {totalPages > 1 && (
             <div className="flex items-center justify-center gap-1 px-4 py-3 border-t border-gray-100">
-              <button onClick={prev} disabled={!canPrev} className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">Previous</button>
+              <button
+                onClick={prev}
+                disabled={!canPrev}
+                className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
               {pages.map((p, i) =>
                 p === "..." ? (
                   <span key={`e-${i}`} className="px-2 text-gray-400 text-sm">…</span>
                 ) : (
-                  <button key={p} onClick={() => setPage(p)} className={`w-9 h-9 text-sm rounded-lg border transition-colors ${p === page ? "bg-gray-900 text-white border-gray-900" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}>{p}</button>
+                  <button
+                    key={p}
+                    onClick={() => setPage(p as number)}
+                    className={`w-9 h-9 text-sm rounded-lg border transition-colors ${
+                      p === page
+                        ? "bg-gray-900 text-white border-gray-900"
+                        : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                    }`}
+                  >
+                    {p}
+                  </button>
                 )
               )}
-              <button onClick={next} disabled={!canNext} className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">Next</button>
+              <button
+                onClick={next}
+                disabled={!canNext}
+                className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
             </div>
           )}
         </div>

@@ -11,7 +11,7 @@ export function useProperties() {
   const [total,      setTotal]      = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
-  const store        = usePropertyStore();
+  const store           = usePropertyStore();
   const debouncedSearch = useDebounce(store.filters.search, 400);
 
   const fetch = useCallback(async () => {
@@ -20,17 +20,20 @@ export function useProperties() {
     try {
       const params = store.toQueryParams();
 
-      // Use search endpoint when there is a search term
       const { data } = debouncedSearch
         ? await propertyService.searchProperties({ ...params, search: debouncedSearch })
         : await propertyService.getProperties(params);
 
-      if (data.success) {
-        setProperties(data.data.properties);
-        setTotal(data.data.total);
-        setTotalPages(data.data.totalPages);
+      const d = data as unknown as Record<string, unknown>;
+
+      if (d?.success === true) {
+        const items = Array.isArray(d.data) ? (d.data as PropertySummary[]) : [];
+        const meta  = d.meta as Record<string, unknown> | undefined;
+        setProperties(items);
+        setTotal((meta?.total      as number | undefined) ?? items.length);
+        setTotalPages((meta?.totalPages as number | undefined) ?? 1);
       } else {
-        setError("message" in data ? data.message : "Failed to load properties.");
+        setError((d?.message as string | undefined) ?? "Failed to load properties.");
       }
     } catch {
       setError("Could not load properties. Please try again.");
@@ -39,7 +42,6 @@ export function useProperties() {
     }
   }, [store, debouncedSearch]);
 
-  // Re-fetch whenever filters or page change
   useEffect(() => { fetch(); }, [fetch]);
 
   return {
@@ -48,8 +50,8 @@ export function useProperties() {
     error,
     total,
     totalPages,
-    page:      store.page,
-    setPage:   store.setPage,
-    refetch:   fetch,
+    page:    store.page,
+    setPage: store.setPage,
+    refetch: fetch,
   };
 }

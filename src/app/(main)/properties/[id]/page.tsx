@@ -1,154 +1,221 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
-import Image from "next/image";
-import {
-  ArrowLeft, Bed, Bath, Car, Maximize2,
-  MapPin, Phone, Mail,
-} from "lucide-react";
-import { useProperty } from "@/modules/properties/hooks/useProperty";
-import LoadingScreen   from "@/shared/components/feedback/LoadingScreen";
-import Badge           from "@/shared/components/ui/Badge";
-import Button          from "@/shared/components/ui/Button";
+import { useParams }      from "next/navigation";
+import { useState }       from "react";
+import { Loader2, Bed, Bath, Maximize2, MapPin, Phone, Mail, User } from "lucide-react";
+import { useProperty }    from "@/modules/properties/hooks/useProperty";
+import Badge              from "@/shared/components/ui/Badge";
+import Button             from "@/shared/components/ui/Button";
+import type { PropertySummary } from "@/modules/properties/types/property.types";
 
-function formatPrice(price: number, listingType: string): string {
+// FIX: price is string | number → always coerce to Number()
+function formatPrice(price: number | string, listingType?: string): string {
   const formatted = new Intl.NumberFormat("en-ZA", {
-    style: "currency", currency: "ZAR", maximumFractionDigits: 0,
-  }).format(price);
+    style:                 "currency",
+    currency:              "ZAR",
+    maximumFractionDigits: 0,
+  }).format(Number(price));
   return listingType === "TO_LET" ? `${formatted}/mo` : formatted;
 }
 
+// FIX: location is optional → always optional-chain
+function getAddress(property: PropertySummary): string {
+  // Prefer structured suburb
+  if (property.suburb) {
+    const parts = [
+      property.suburb.name,
+      property.suburb.city?.name,
+      property.suburb.city?.province?.name,
+    ].filter(Boolean);
+    return parts.join(", ");
+  }
+  // Optional-chain legacy location
+  const parts = [
+    property.location?.address,
+    property.location?.suburb,
+    property.location?.city,
+    property.location?.province,
+  ].filter(Boolean);
+  return parts.join(", ") || "Location not specified";
+}
+
+function formatType(type: string | undefined): string {
+  if (!type) return "";
+  return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export default function PropertyDetailPage() {
-  const params   = useParams();
-  const router   = useRouter();
-  const id       = typeof params.id === "string" ? params.id : "";
+  const { id }                    = useParams<{ id: string }>();
   const { property, loading, error } = useProperty(id);
+  const [enquiring, setEnquiring] = useState(false);
+  const [form, setForm]           = useState({ name: "", email: "", phone: "", message: "" });
+  const [submitted, setSubmitted] = useState(false);
 
-  if (loading) return <LoadingScreen message="Loading property..." />;
-
-  if (error || !property) {
+  if (loading) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
-        <p className="text-gray-500 mb-4">{error ?? "Property not found."}</p>
-        <Button onClick={() => router.back()} variant="secondary">
-          Go back
-        </Button>
+      <div className="flex justify-center items-center min-h-[60vh]">
+        <Loader2 size={24} className="animate-spin text-gray-300" />
       </div>
     );
   }
 
-  const primaryImage = property.media.find((m) => m.isPrimary)?.url
-    ?? property.media[0]?.url
-    ?? null;
+  if (error || !property) {
+    return (
+      <div className="text-center py-20">
+        <p className="text-gray-400 text-sm">{error ?? "Property not found."}</p>
+      </div>
+    );
+  }
+
+  const images  = property.media?.length ? property.media : [];
+  const address = getAddress(property);
+  const size    = property.size ?? property.floorSize ?? null;
+
+  async function handleEnquire(e: React.FormEvent) {
+    e.preventDefault();
+    setEnquiring(true);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/leads`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ ...form, propertyId: property!.id }),
+      });
+      if (res.ok) setSubmitted(true);
+    } finally {
+      setEnquiring(false);
+    }
+  }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
+    <div className="max-w-5xl mx-auto px-4 py-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-      {/* Back */}
-      <button
-        onClick={() => router.back()}
-        className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 mb-5 transition-colors"
-      >
-        <ArrowLeft size={15} strokeWidth={2} />
-        Back to listings
-      </button>
+        {/* Left — Main content */}
+        <div className="lg:col-span-2 space-y-6">
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        {/* Left — images + details */}
-        <div className="lg:col-span-2 flex flex-col gap-5">
-
-          {/* Primary image */}
-          <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-gray-100">
-            {primaryImage ? (
-              <Image src={primaryImage} alt={property.title} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 66vw" />
+          {/* Image gallery */}
+          <div className="rounded-xl overflow-hidden bg-gray-100 aspect-[16/9]">
+            {images.length > 0 ? (
+              <img
+                src={images.find((m) => m.isPrimary)?.url ?? images[0].url}
+                alt={property.title}
+                className="w-full h-full object-cover"
+              />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
-                <span className="text-6xl">🏠</span>
+                <span className="text-gray-300 text-6xl">🏠</span>
               </div>
             )}
-            <div className="absolute top-3 left-3 flex gap-1.5">
-              <Badge variant={property.listingType === "FOR_SALE" ? "info" : "success"}>
-                {property.listingType === "FOR_SALE" ? "For Sale" : "To Let"}
+          </div>
+
+          {/* Header */}
+          <div>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                {/* FIX: Number(price) resolves string | number → number */}
+                <p className="text-2xl font-bold text-gray-900">
+                  {formatPrice(property.price, property.listingType)}
+                </p>
+                <h1 className="text-lg font-semibold text-gray-800 mt-1">{property.title}</h1>
+              </div>
+              <Badge variant={property.status === "ACTIVE" ? "success" : "default"}>
+                {property.status.charAt(0) + property.status.slice(1).toLowerCase()}
               </Badge>
+            </div>
+
+            {/* FIX: all location access via getAddress() which optional-chains */}
+            <div className="flex items-center gap-1.5 text-sm text-gray-400 mt-2">
+              <MapPin size={13} strokeWidth={1.75} />
+              <span>{address}</span>
             </div>
           </div>
 
-          {/* Thumbnail strip */}
-          {property.media.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {property.media.slice(0, 6).map((m) => (
-                <div key={m.id} className="relative w-20 h-16 flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">
-                  <Image src={m.url} alt="" fill className="object-cover" sizes="80px" />
+          {/* Specs */}
+          <div className="flex items-center gap-6 text-sm text-gray-600 border-y border-gray-100 py-4">
+            <span className="text-gray-400">{formatType(property.type ?? property.propertyType)}</span>
+            {property.bedrooms   != null && <span className="flex items-center gap-1.5"><Bed      size={14} /> {property.bedrooms} bed</span>}
+            {property.bathrooms  != null && <span className="flex items-center gap-1.5"><Bath     size={14} /> {property.bathrooms} bath</span>}
+            {size                != null && <span className="flex items-center gap-1.5"><Maximize2 size={14} /> {size}m²</span>}
+          </div>
+
+          {/* Description */}
+          {property.description && (
+            <div>
+              <h2 className="text-sm font-semibold text-gray-700 mb-2">About this property</h2>
+              <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">
+                {property.description}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Right — Agent + Enquiry */}
+        <div className="space-y-4">
+
+          {/* Agent card */}
+          {property.agent && (
+            <div className="bg-white border border-gray-200 rounded-xl p-5">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                  {property.agent.avatarUrl
+                    ? <img src={property.agent.avatarUrl} alt="" className="w-full h-full rounded-full object-cover" />
+                    : <User size={16} className="text-gray-400" />
+                  }
                 </div>
-              ))}
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    {property.agent.firstName} {property.agent.lastName}
+                  </p>
+                  {property.agent.verified && (
+                    <p className="text-xs text-green-600">Verified agent</p>
+                  )}
+                </div>
+              </div>
+              {property.agent.phone && (
+                <a
+                  href={`tel:${property.agent.phone}`}
+                  className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-2"
+                >
+                  <Phone size={13} /> {property.agent.phone}
+                </a>
+              )}
             </div>
           )}
 
-          {/* Description */}
-          <div>
-            <h2 className="text-base font-semibold text-gray-900 mb-2">About this property</h2>
-            <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">
-              {property.description}
-            </p>
-          </div>
+          {/* Enquiry form */}
+          <div className="bg-white border border-gray-200 rounded-xl p-5">
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">Send an enquiry</h3>
 
-          {/* Features */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {property.bedrooms !== null && (
-              <div className="bg-gray-50 rounded-xl p-3 text-center">
-                <Bed size={18} className="mx-auto mb-1 text-gray-400" strokeWidth={1.5} />
-                <p className="text-lg font-semibold text-gray-900">{property.bedrooms}</p>
-                <p className="text-xs text-gray-400">Bedrooms</p>
-              </div>
+            {submitted ? (
+              <p className="text-sm text-green-600 text-center py-4">
+                ✓ Enquiry sent! The agent will be in touch.
+              </p>
+            ) : (
+              <form onSubmit={handleEnquire} className="space-y-3">
+                {(["name", "email", "phone"] as const).map((field) => (
+                  <input
+                    key={field}
+                    type={field === "email" ? "email" : "text"}
+                    placeholder={field.charAt(0).toUpperCase() + field.slice(1)}
+                    value={form[field]}
+                    onChange={(e) => setForm((f) => ({ ...f, [field]: e.target.value }))}
+                    required={field !== "phone"}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400"
+                  />
+                ))}
+                <textarea
+                  placeholder="Message"
+                  value={form.message}
+                  onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
+                  rows={3}
+                  required
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400 resize-none"
+                />
+                <Button type="submit" fullWidth loading={enquiring}>
+                  Send enquiry
+                </Button>
+              </form>
             )}
-            {property.bathrooms !== null && (
-              <div className="bg-gray-50 rounded-xl p-3 text-center">
-                <Bath size={18} className="mx-auto mb-1 text-gray-400" strokeWidth={1.5} />
-                <p className="text-lg font-semibold text-gray-900">{property.bathrooms}</p>
-                <p className="text-xs text-gray-400">Bathrooms</p>
-              </div>
-            )}
-            {property.parkingSpots !== null && (
-              <div className="bg-gray-50 rounded-xl p-3 text-center">
-                <Car size={18} className="mx-auto mb-1 text-gray-400" strokeWidth={1.5} />
-                <p className="text-lg font-semibold text-gray-900">{property.parkingSpots}</p>
-                <p className="text-xs text-gray-400">Parking</p>
-              </div>
-            )}
-            {property.floorSize !== null && (
-              <div className="bg-gray-50 rounded-xl p-3 text-center">
-                <Maximize2 size={18} className="mx-auto mb-1 text-gray-400" strokeWidth={1.5} />
-                <p className="text-lg font-semibold text-gray-900">{property.floorSize}</p>
-                <p className="text-xs text-gray-400">Floor m²</p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right — price + contact */}
-        <div className="flex flex-col gap-4">
-          <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-5 sticky top-20">
-            <p className="text-2xl font-bold text-gray-900 mb-1">
-              {formatPrice(property.price, property.listingType)}
-            </p>
-            <h1 className="text-base font-medium text-gray-700 mb-2">{property.title}</h1>
-            <div className="flex items-start gap-1.5 text-sm text-gray-400 mb-5">
-              <MapPin size={13} strokeWidth={1.75} className="flex-shrink-0 mt-0.5" />
-              <span>
-                {property.location.address}, {property.location.suburb},{" "}
-                {property.location.city}, {property.location.province}
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Button fullWidth size="lg" leftIcon={<Phone size={14} />}>
-                Call agent
-              </Button>
-              <Button fullWidth size="lg" variant="secondary" leftIcon={<Mail size={14} />}>
-                Email agent
-              </Button>
-            </div>
           </div>
         </div>
       </div>

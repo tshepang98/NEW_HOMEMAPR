@@ -1,3 +1,5 @@
+// src/modules/auth/hooks/useAuth.ts
+
 import { useState, useCallback }  from "react";
 import { useRouter }              from "next/navigation";
 import * as authService           from "../services/auth.service";
@@ -75,15 +77,16 @@ export function useAuth() {
 
       const payload = decodeJwt(accessTok);
       const userObj = inner.user as Record<string, unknown> | undefined;
-      const agentId = await resolveAgentId(
-        (userObj?.agentId ?? payload.agentId) as string | undefined
-      );
+      const role    = (userObj?.role ?? payload.role) as "USER" | "AGENT" | "ADMIN";
+      const agentId = role === "AGENT"
+        ? await resolveAgentId((userObj?.agentId ?? payload.agentId) as string | undefined)
+        : (userObj?.agentId ?? payload.agentId) as string | undefined;
 
       setAuth(
         {
           id:      (userObj?.id    ?? payload.sub)   as string,
           email:   (userObj?.email ?? payload.email) as string,
-          role:    (userObj?.role  ?? payload.role)  as "BUYER" | "AGENT" | "ADMIN",
+          role,
           agentId,
         },
         accessTok,
@@ -91,7 +94,13 @@ export function useAuth() {
       );
 
       addToast("Account created! Welcome to HomeMapr.", "success");
-      router.push(redirectTo);
+
+      const destination =
+        role === "ADMIN" ? "/admin" :
+        role === "AGENT" ? redirectTo :
+        redirectTo === "/dashboard" ? "/" : redirectTo;
+
+      router.push(destination);
     } catch {
       setError("Could not reach the server. Please check your connection.");
     } finally {
@@ -127,15 +136,16 @@ export function useAuth() {
 
       const payload = decodeJwt(accessTok);
       const userObj = inner.user as Record<string, unknown> | undefined;
-      const agentId = await resolveAgentId(
-        (userObj?.agentId ?? payload.agentId) as string | undefined
-      );
+      const role    = (userObj?.role ?? payload.role) as "USER" | "AGENT" | "ADMIN";
+      const agentId = role === "AGENT"
+        ? await resolveAgentId((userObj?.agentId ?? payload.agentId) as string | undefined)
+        : (userObj?.agentId ?? payload.agentId) as string | undefined;
 
       setAuth(
         {
           id:      (userObj?.id    ?? payload.sub)   as string,
           email:   (userObj?.email ?? payload.email) as string,
-          role:    (userObj?.role  ?? payload.role)  as "BUYER" | "AGENT" | "ADMIN",
+          role,
           agentId,
         },
         accessTok,
@@ -143,7 +153,14 @@ export function useAuth() {
       );
 
       addToast("Welcome back!", "success");
-      router.push(redirectTo);
+
+      // Route based on role
+      const destination =
+        role === "ADMIN" ? "/admin" :
+        role === "AGENT" ? (redirectTo === "/" ? "/dashboard" : redirectTo) :
+        redirectTo === "/dashboard" ? "/" : redirectTo;
+
+      router.push(destination);
     } catch {
       setError("Could not reach the server. Please check your connection.");
     } finally {
@@ -173,12 +190,15 @@ export function useAuth() {
 
       if (d?.success === true) {
         const userObj = d.data as Record<string, unknown>;
-        const agentId = await resolveAgentId(userObj.agentId as string | undefined);
+        const role    = userObj.role as "USER" | "AGENT" | "ADMIN";
+        const agentId = role === "AGENT"
+          ? await resolveAgentId(userObj.agentId as string | undefined)
+          : userObj.agentId as string | undefined;
         setAuth(
           {
-            id:      userObj.id    as string,
-            email:   userObj.email as string,
-            role:    userObj.role  as "BUYER" | "AGENT" | "ADMIN",
+            id:    userObj.id    as string,
+            email: userObj.email as string,
+            role,
             agentId,
           },
           accessToken,

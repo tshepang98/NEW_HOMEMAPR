@@ -8,14 +8,37 @@ interface RequestConfig {
   auth?:    boolean;
 }
 
+function getStoredAuth(): { accessToken?: string; refreshToken?: string } {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem("hm-auth");
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed?.state ?? {};
+  } catch {
+    return {};
+  }
+}
+
 function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("accessToken");
+  return getStoredAuth().accessToken ?? null;
 }
 
 function getRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("refreshToken");
+  return getStoredAuth().refreshToken ?? null;
+}
+
+function saveNewTokens(accessToken: string, refreshToken: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const raw    = localStorage.getItem("hm-auth");
+    const parsed = raw ? JSON.parse(raw) : { state: {}, version: 0 };
+    parsed.state.accessToken  = accessToken;
+    parsed.state.refreshToken = refreshToken;
+    localStorage.setItem("hm-auth", JSON.stringify(parsed));
+  } catch {
+    // ignore
+  }
 }
 
 let isRefreshing  = false;
@@ -32,17 +55,14 @@ async function refreshAccessToken(): Promise<string | null> {
       headers: { "Content-Type": "application/json" },
       body:    JSON.stringify({ refreshToken }),
     });
-    if (!res.ok) {
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("refreshToken");
-      return null;
-    }
-    const json = await res.json();
+    if (!res.ok) return null;
+
+    const json        = await res.json();
     const newAccess:  string = json?.data?.accessToken;
     const newRefresh: string = json?.data?.refreshToken ?? refreshToken;
+
     if (newAccess) {
-      localStorage.setItem("accessToken",  newAccess);
-      localStorage.setItem("refreshToken", newRefresh);
+      saveNewTokens(newAccess, newRefresh);
       return newAccess;
     }
     return null;
@@ -77,17 +97,17 @@ export async function apiClient<T = unknown>(
       ...(config.body ? { body: config.body } : {}),
     });
 
-    // Transparent token refresh on 401
     if (res.status === 401 && !retry && config.auth !== false) {
       if (!isRefreshing) {
         isRefreshing = true;
         const newToken = await refreshAccessToken();
-        isRefreshing  = false;
+        isRefreshing   = false;
         refreshQueue.forEach((cb) => cb(newToken));
         refreshQueue = [];
 
         if (newToken) return makeRequest(true);
 
+        // Refresh failed — redirect to login
         if (typeof window !== "undefined") {
           window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
         }
@@ -113,4 +133,80 @@ export async function apiClient<T = unknown>(
   };
 
   return makeRequest();
+}
+
+// ─── Convenience wrappers ───────────────────────────────────────────────────
+
+const API_BASE = () =>
+  `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"}/api/v1`;
+
+export async function apiGet<T>(
+  path: string,
+  params?: Record<string, unknown>,
+  options?: { public?: boolean }
+): Promise<{ status: number; data: T }> {
+  const query = params
+    ? "?" + new URLSearchParams(
+        Object.entries(params)
+          .filter(([, v]) => v !== undefined && v !== null && v !== "")
+          .map(([k, v]) => [k, String(v)])
+      ).toString()
+    : "";
+  const result = await apiClient<T>(`${API_BASE()}${path}${query}`, {
+    method: "GET",
+    auth:   options?.public === true ? false : undefined,
+  });
+  return { status: 200, data: result.data };
+}
+
+export async function apiPost<T>(
+  path: string,
+  body: unknown,
+  options?: { public?: boolean }
+): Promise<{ status: number; data: T }> {
+  const result = await apiClient<T>(`${API_BASE()}${path}`, {
+    method: "POST",
+    body:   JSON.stringify(body),
+    auth:   options?.public === true ? false : undefined,
+  });
+  return { status: 200, data: result.data };
+}
+
+export async function apiPut<T>(
+  path: string,
+  body: unknown
+): Promise<{ status: number; data: T }> {
+  const result = await apiClient<T>(`${API_BASE()}${path}`, {
+    method: "PUT",
+    body:   JSON.stringify(body),
+  });
+  return { status: 200, data: result.data };
+}
+
+export async function apiPatch<T>(
+  path: string,
+  body: unknown
+): Promise<{ status: number; data: T }> {
+  const result = await apiClient<T>(`${API_BASE()}${path}`, {
+    method: "PATCH",
+    body:   JSON.stringify(body),
+  });
+  return { status: 200, data: result.data };
+}
+
+export async function apiDelete<T>(
+  path: string
+): Promise<{ status: number; data: T }> {
+  const result = await apiClient<T>(`${API_BASE()}${path}`, {
+    method: "DELETE",
+  });
+  return { status: 200, data: result.data };
+}
+
+export async function apiGetPaginated<T>(
+  path: string,
+  params?: Record<string, unknown>,
+  options?: { public?: boolean }
+): Promise<{ status: number; data: T }> {
+  return apiGet<T>(path, params, options);
 }

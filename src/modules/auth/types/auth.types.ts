@@ -1,7 +1,14 @@
+// src/modules/auth/types/auth.types.ts
+
+export type UserRole = "USER" | "AGENT" | "ADMIN";
+
 export interface RegisterRequest {
-  email:           string;
-  password:        string;
-  confirmPassword: string;
+  email:            string;
+  password:         string;
+  confirmPassword?: string;
+  firstName?:       string;
+  lastName?:        string;
+  phone?:           string;
 }
 
 export interface LoginRequest {
@@ -17,7 +24,7 @@ export interface AuthTokens {
 export interface AuthUser {
   id:      string;
   email:   string;
-  role:    "USER" | "AGENT" | "ADMIN";
+  role:    UserRole;
   agentId: string | undefined;
 }
 
@@ -42,18 +49,21 @@ export interface LoginResponse {
 export interface MeResponse {
   success: true;
   data: {
-    id:    string;
-    email: string;
-    role:  "USER" | "AGENT" | "ADMIN";
-    agent?: { id: string };
+    id:         string;
+    email:      string;
+    firstName:  string;
+    lastName:   string;
+    phone:      string;
+    role:       UserRole;
+    isVerified: boolean;
+    createdAt:  string;
   };
 }
 
 export interface RefreshResponse {
   success: true;
   data: {
-    accessToken:  string;
-    refreshToken: string;
+    accessToken: string;
   };
 }
 

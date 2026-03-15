@@ -169,7 +169,7 @@ export default function PropertyMap({ properties, onMarkerClick }: PropertyMapPr
       const overlay = createPillMarker(
         mapInstance.current!,
         { lat: p.location.latitude, lng: p.location.longitude },
-        formatPricePill(p.price),
+        formatPricePill(Number(p.price)),
         () => onMarkerClick?.(p.id)
       );
       overlays.current.push(overlay);

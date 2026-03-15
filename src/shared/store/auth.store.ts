@@ -1,7 +1,10 @@
+// src/shared/store/auth.store.ts
+// CHANGED: UserRole "BUYER" → "USER" to match backend enum
+
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
-export type UserRole = "BUYER" | "AGENT" | "ADMIN";
+export type UserRole = "USER" | "AGENT" | "ADMIN";
 
 export interface AuthUser {
   id:         string;

@@ -13,22 +13,22 @@ export function useDashboard() {
 
   const [recentLeads,  setRecentLeads]  = useState<Lead[]>([]);
   const [totalLeads,   setTotalLeads]   = useState(0);
-  const [leadsLoading, setLeadsLoading] = useState(hasAgentId); // only true if agent
+  const [leadsLoading, setLeadsLoading] = useState(hasAgentId);
 
   const [canCreate,    setCanCreate]    = useState(false);
   const [remaining,    setRemaining]    = useState<number | null>(null);
-  const [statsLoading, setStatsLoading] = useState(hasAgentId); // only true if agent
+  const [statsLoading, setStatsLoading] = useState(hasAgentId);
 
   useEffect(() => {
     if (!hasAgentId) return;
 
     let cancelled = false;
 
-    // Fetch recent leads
+    // Fetch recent leads — API returns { success, data: [...], meta: {...} }
     leadService.getLeads(1, 5)
       .then(({ data }) => {
         if (cancelled) return;
-        const d     = data as unknown as Record<string, unknown>;
+        const d    = data as unknown as Record<string, unknown>;
         const items = Array.isArray(d.data) ? (d.data as Lead[]) : [];
         const meta  = d.meta as Record<string, unknown> | undefined;
         setRecentLeads(items);
@@ -37,17 +37,22 @@ export function useDashboard() {
       .catch(() => {})
       .finally(() => { if (!cancelled) setLeadsLoading(false); });
 
-    // Fetch listing limit
+    // Fetch listing limit — API returns { success, data: { allowed, limit, current, remainingSlots } }
     subscriptionService.checkListingLimit()
       .then(({ data }) => {
         if (cancelled) return;
         const d       = data as unknown as Record<string, unknown>;
         const payload = d.data as Record<string, unknown> | undefined;
-        const allowed = (payload?.allowed as boolean | undefined) ?? false;
-        const limit   = payload?.limit   as number | undefined;
-        const current = payload?.current as number | undefined;
+        const allowed   = (payload?.allowed         as boolean       | undefined) ?? true;
+        const limit     = payload?.limit             as number        | undefined;
+        const current   = payload?.currentCount      as number        | undefined
+                       ?? payload?.current           as number        | undefined;
+        const remaining = payload?.remainingSlots    as number        | undefined;
         setCanCreate(allowed);
-        setRemaining(limit != null && current != null ? limit - current : null);
+        setRemaining(
+          remaining != null ? remaining :
+          limit != null && current != null ? limit - current : null
+        );
       })
       .catch(() => {})
       .finally(() => { if (!cancelled) setStatsLoading(false); });

@@ -10,17 +10,22 @@ interface RecentListingsProps {
 }
 
 function getThumb(listing: PropertySummary): string | null {
-  const raw   = listing as unknown as Record<string, unknown>;
-  const media = raw.media as { url: string; isPrimary?: boolean }[] | undefined;
-  return media?.find((m) => m.isPrimary)?.url ?? media?.[0]?.url ?? null;
+  if (listing.media && listing.media.length > 0) {
+    return listing.media.find((m) => m.isPrimary)?.url ?? listing.media[0].url;
+  }
+  return listing.primaryImage ?? null;
 }
 
 function getLocation(listing: PropertySummary): string {
-  const raw       = listing as unknown as Record<string, unknown>;
-  const suburbObj = raw.suburb as Record<string, unknown> | undefined;
-  const cityObj   = suburbObj?.city as Record<string, unknown> | undefined;
-  const suburb    = (suburbObj?.name as string | undefined) ?? listing.location?.suburb ?? "";
-  const city      = (cityObj?.name   as string | undefined) ?? listing.location?.city   ?? "";
+  // Prefer structured suburb object from API
+  if (listing.suburb) {
+    const suburb = listing.suburb.name;
+    const city   = listing.suburb.city?.name ?? "";
+    return [suburb, city].filter(Boolean).join(", ");
+  }
+  // Fallback to location object
+  const suburb = listing.location?.suburb ?? "";
+  const city   = listing.location?.city   ?? "";
   return [suburb, city].filter(Boolean).join(", ") || "—";
 }
 
@@ -47,27 +52,30 @@ export default function RecentListings({ listings, loading }: RecentListingsProp
         </div>
       ) : (
         <div className="divide-y divide-gray-100">
-          {listings.slice(0, 5).map((l) => (
-            <Link
-              key={l.id}
-              href={`/properties/${l.id}`}
-              className="flex items-center gap-3 px-5 py-3 hover:bg-gray-50 transition-colors"
-            >
-              <div className="w-10 h-10 rounded-lg bg-gray-100 flex-shrink-0 overflow-hidden flex items-center justify-center">
-                {getThumb(l)
-                  ? <img src={getThumb(l)!} alt="" className="w-full h-full object-cover" />
-                  : <span className="text-lg">🏠</span>
-                }
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 truncate">{l.title}</p>
-                <p className="text-xs text-gray-400 truncate">{getLocation(l)}</p>
-              </div>
-              <Badge variant={l.status === "ACTIVE" ? "success" : "default"} dot>
-                {l.status.charAt(0) + l.status.slice(1).toLowerCase()}
-              </Badge>
-            </Link>
-          ))}
+          {listings.slice(0, 5).map((l) => {
+            const thumb = getThumb(l);
+            return (
+              <Link
+                key={l.id}
+                href={`/properties/${l.id}`}
+                className="flex items-center gap-3 px-5 py-3 hover:bg-gray-50 transition-colors"
+              >
+                <div className="w-10 h-10 rounded-lg bg-gray-100 flex-shrink-0 overflow-hidden flex items-center justify-center">
+                  {thumb
+                    ? <img src={thumb} alt="" className="w-full h-full object-cover" />
+                    : <span className="text-lg">🏠</span>
+                  }
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 truncate">{l.title}</p>
+                  <p className="text-xs text-gray-400 truncate">{getLocation(l)}</p>
+                </div>
+                <Badge variant={l.status === "ACTIVE" ? "success" : "default"} dot>
+                  {l.status.charAt(0) + l.status.slice(1).toLowerCase()}
+                </Badge>
+              </Link>
+            );
+          })}
         </div>
       )}
     </Card>

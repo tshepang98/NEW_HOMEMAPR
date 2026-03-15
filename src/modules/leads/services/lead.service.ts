@@ -6,16 +6,29 @@ import type {
   ApiError,
 } from "../types/lead.types";
 
-export async function getLeads(page = 1, limit = 20) {
+type LeadsResult  = { data: LeadsResponse | ApiError };
+type MutateResult = { data: { success: boolean } | ApiError };
+
+export async function getLeads(page = 1, limit = 20): Promise<LeadsResult> {
   return apiClient<LeadsResponse | ApiError>(
-    `${API.leads.list}?page=${page}&limit=${limit}`,
+    `${API.leads.my}?page=${page}&limit=${limit}`,
     { method: "GET", auth: true }
   );
 }
 
-export async function updateLeadStatus(id: string, body: UpdateLeadStatusRequest) {
+export async function updateLeadStatus(
+  id: string,
+  body: UpdateLeadStatusRequest
+): Promise<MutateResult> {
   return apiClient<{ success: boolean } | ApiError>(
     API.leads.updateStatus(id),
-    { method: "PUT", body: JSON.stringify(body), auth: true }
+    { method: "PATCH", body: JSON.stringify(body), auth: true }
+  );
+}
+
+export async function deleteLead(id: string): Promise<MutateResult> {
+  return apiClient<{ success: boolean } | ApiError>(
+    API.leads.delete(id),
+    { method: "DELETE", auth: true }
   );
 }

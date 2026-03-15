@@ -8,7 +8,11 @@ import type {
   ApiError,
 } from "../types/property.types";
 
-function buildQuery(params: PropertyQueryParams): string {
+type PropertiesResult = { data: PaginatedProperties | ApiError };
+type SinglePropResult = { data: SingleProperty | ApiError };
+type DeleteResult     = { data: { success: boolean } | ApiError };
+
+function buildQuery(params: Record<string, unknown>): string {
   const q = new URLSearchParams();
   Object.entries(params).forEach(([key, val]) => {
     if (val !== undefined && val !== "" && val !== null) {
@@ -19,49 +23,63 @@ function buildQuery(params: PropertyQueryParams): string {
   return str ? `?${str}` : "";
 }
 
-export async function getProperties(params: PropertyQueryParams = {}) {
+export async function getProperties(params: PropertyQueryParams = {}): Promise<PropertiesResult> {
   return apiClient<PaginatedProperties | ApiError>(
-    `${API.properties.list}${buildQuery(params)}`,
+    `${API.properties.list}${buildQuery(params as Record<string, unknown>)}`,
     { method: "GET", auth: false }
   );
 }
 
-export async function searchProperties(params: PropertyQueryParams = {}) {
+export async function searchProperties(params: PropertyQueryParams = {}): Promise<PropertiesResult> {
   return apiClient<PaginatedProperties | ApiError>(
-    `${API.properties.search}${buildQuery(params)}`,
+    `${API.properties.search}${buildQuery(params as Record<string, unknown>)}`,
     { method: "GET", auth: false }
   );
 }
 
-export async function getPropertyById(id: string) {
+export async function getPropertyById(id: string): Promise<SinglePropResult> {
   return apiClient<SingleProperty | ApiError>(
     API.properties.byId(id),
     { method: "GET", auth: false }
   );
 }
 
-export async function getMyListings(params: PropertyQueryParams = {}) {
+export async function getMyListings(params: PropertyQueryParams = {}): Promise<PropertiesResult> {
   return apiClient<PaginatedProperties | ApiError>(
-    `${API.properties.myListings}${buildQuery(params)}`,
+    `${API.properties.myListings}${buildQuery(params as Record<string, unknown>)}`,
     { method: "GET", auth: true }
   );
 }
 
-export async function createProperty(body: CreatePropertyRequest) {
+export async function createProperty(body: CreatePropertyRequest): Promise<SinglePropResult> {
   return apiClient<SingleProperty | ApiError>(
     API.properties.create,
     { method: "POST", body: JSON.stringify(body), auth: true }
   );
 }
 
-export async function updateProperty(id: string, body: Partial<CreatePropertyRequest>) {
+export async function updateProperty(
+  id: string,
+  body: Partial<CreatePropertyRequest>
+): Promise<SinglePropResult> {
   return apiClient<SingleProperty | ApiError>(
     API.properties.update(id),
-    { method: "PUT", body: JSON.stringify(body), auth: true }
+    { method: "PATCH", body: JSON.stringify(body), auth: true }
   );
 }
 
-export async function deleteProperty(id: string) {
+export async function updatePropertyStatus(
+  id: string,
+  status: string
+): Promise<SinglePropResult> {
+  // API.properties.status is the correct key (not updateStatus)
+  return apiClient<SingleProperty | ApiError>(
+    API.properties.status(id),
+    { method: "PATCH", body: JSON.stringify({ status }), auth: true }
+  );
+}
+
+export async function deleteProperty(id: string): Promise<DeleteResult> {
   return apiClient<{ success: boolean } | ApiError>(
     API.properties.delete(id),
     { method: "DELETE", auth: true }

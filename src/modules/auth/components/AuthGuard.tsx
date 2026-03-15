@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuthStore } from "@/shared/store/auth.store";
 import type { UserRole } from "@/shared/store/auth.store";
@@ -10,55 +10,40 @@ interface AuthGuardProps {
   requiredRole?: UserRole;
 }
 
+function Spinner() {
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="w-6 h-6 border-2 border-gray-900 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
+
 export default function AuthGuard({ children, requiredRole }: AuthGuardProps) {
+  const _hydrated  = useAuthStore((s) => s._hydrated);
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
   const user       = useAuthStore((s) => s.user);
   const router     = useRouter();
   const pathname   = usePathname();
-  const redirected = useRef(false);
 
-  // Use Zustand's built-in way to check if the store has rehydrated.
-  // The persist middleware exposes _hasHydrated via the store API.
-  const hasHydrated = useAuthStore.persist?.hasHydrated?.() ?? true;
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!hasHydrated)    return;
-    if (redirected.current) return;
+    if (!_hydrated) return;
 
     if (!isLoggedIn) {
-      redirected.current = true;
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
       return;
     }
 
     if (requiredRole && user?.role !== requiredRole && user?.role !== "ADMIN") {
-      redirected.current = true;
       router.replace("/");
+      return;
     }
-  }, [hasHydrated, isLoggedIn, user, requiredRole, pathname, router]);
 
-  // Still waiting for localStorage rehydration
-  if (!hasHydrated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-gray-900 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
+    setReady(true);
+  }, [_hydrated, isLoggedIn, user?.role, requiredRole, pathname, router]);
 
-  // Rehydrated but not logged in — redirect is in progress
-  if (!isLoggedIn) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-gray-900 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  // Logged in but wrong role
-  if (requiredRole && user?.role !== requiredRole && user?.role !== "ADMIN") {
-    return null;
-  }
+  if (!ready) return <Spinner />;
 
   return <>{children}</>;
 }

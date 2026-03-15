@@ -13,11 +13,15 @@ import type { Subscription } from "@/modules/subscriptions/types/subscription.ty
 export default function SubscriptionPage() {
   const addToast = useUiStore((s) => s.addToast);
 
-  const [sub,          setSub]          = useState<Subscription | null>(null);
-  const [loading,      setLoading]      = useState(true);
-  const [cancelOpen,   setCancelOpen]   = useState(false);
-  const [cancelling,   setCancelling]   = useState(false);
-  const [limitData,    setLimitData]    = useState<{ currentCount: number; limit: number; remainingSlots: number } | null>(null);
+  const [sub,        setSub]        = useState<Subscription | null>(null);
+  const [loading,    setLoading]    = useState(true);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [limitData,  setLimitData]  = useState<{
+    currentCount:   number;
+    limit:          number;
+    remainingSlots: number;
+  } | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -31,9 +35,10 @@ export default function SubscriptionPage() {
   }, []);
 
   async function handleCancel() {
+    if (!sub?.id) return;
     setCancelling(true);
     try {
-      const { data } = await subscriptionService.cancelSubscription();
+      const { data } = await subscriptionService.cancelSubscription(sub.id);
       if (data.success) {
         addToast("Subscription cancelled.", "info");
         setCancelOpen(false);
@@ -62,7 +67,7 @@ export default function SubscriptionPage() {
         <h1 className="text-lg font-semibold text-gray-900">Subscription</h1>
         <div className="flex flex-col items-center gap-4 py-16 text-center">
           <AlertCircle size={32} className="text-gray-300" strokeWidth={1.5} />
-          <p className="text-sm text-gray-500">You don not have an active subscription.</p>
+          <p className="text-sm text-gray-500">You do not have an active subscription.</p>
           <Button onClick={() => window.location.href = "/list-privately"}>
             View plans
           </Button>
@@ -71,9 +76,9 @@ export default function SubscriptionPage() {
     );
   }
 
-  const plan      = sub.plan;
-  const isActive  = sub.status === "ACTIVE";
-  const endDate   = sub.endDate ? new Date(sub.endDate).toLocaleDateString("en-ZA") : null;
+  const plan     = sub.plan;
+  const isActive = sub.status === "ACTIVE";
+  const endDate  = sub.endDate ? new Date(sub.endDate).toLocaleDateString("en-ZA") : null;
 
   return (
     <div className="max-w-xl flex flex-col gap-6">
@@ -90,7 +95,11 @@ export default function SubscriptionPage() {
 
         <div className="flex items-end gap-1 mb-4">
           <span className="text-3xl font-bold text-gray-900">
-            {new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", maximumFractionDigits: 0 }).format(plan.price)}
+            {new Intl.NumberFormat("en-ZA", {
+              style:                 "currency",
+              currency:              "ZAR",
+              maximumFractionDigits: 0,
+            }).format(plan.price)}
           </span>
           <span className="text-sm text-gray-400 mb-1">/month</span>
         </div>
@@ -138,7 +147,9 @@ export default function SubscriptionPage() {
                 style={{ width: `${Math.min(100, (limitData.currentCount / limitData.limit) * 100)}%` }}
               />
             </div>
-            <p className="text-xs text-gray-400">{limitData.remainingSlots} slot{limitData.remainingSlots !== 1 ? "s" : ""} remaining</p>
+            <p className="text-xs text-gray-400">
+              {limitData.remainingSlots} slot{limitData.remainingSlots !== 1 ? "s" : ""} remaining
+            </p>
           </div>
         </Card>
       )}
@@ -152,15 +163,27 @@ export default function SubscriptionPage() {
         size="sm"
       >
         <div className="flex gap-3 justify-end mt-2">
-          <Button variant="secondary" onClick={() => setCancelOpen(false)}>Keep subscription</Button>
-          <Button variant="danger" loading={cancelling} onClick={handleCancel}>Yes, cancel</Button>
+          <Button variant="secondary" onClick={() => setCancelOpen(false)}>
+            Keep subscription
+          </Button>
+          <Button variant="danger" loading={cancelling} onClick={handleCancel}>
+            Yes, cancel
+          </Button>
         </div>
       </Modal>
     </div>
   );
 }
 
-function FeatureRow({ icon, label, muted }: { icon: React.ReactNode; label: string; muted?: boolean }) {
+function FeatureRow({
+  icon,
+  label,
+  muted,
+}: {
+  icon:   React.ReactNode;
+  label:  string;
+  muted?: boolean;
+}) {
   return (
     <div className="flex items-center gap-2">
       {icon}

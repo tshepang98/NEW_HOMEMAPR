@@ -1,5 +1,8 @@
-import { apiClient }  from "@/shared/services/api.client";
-import { API }        from "@/config/api.config";
+// src/modules/media/services/media.service.ts
+// 3-step flow: presign → upload to S3 → confirm
+
+import { apiClient } from "@/shared/services/api.client";
+import { API } from "@/config/api.config";
 
 export interface PresignRequest {
   propertyId: string;
@@ -9,23 +12,21 @@ export interface PresignRequest {
 
 export interface PresignResponse {
   uploadUrl: string;
-  fileUrl:   string;
-  fileKey:   string;
+  key:       string;
 }
 
-export interface SaveMediaRequest {
+export interface ConfirmMediaRequest {
   propertyId: string;
-  fileUrl:    string;
-  fileKey:    string;
-  fileType:   string;
-  isPrimary:  boolean;
+  key:        string;
+  type:       "IMAGE" | "VIDEO";
+  order?:     number;
 }
 
 export interface MediaRecord {
   id:        string;
-  fileUrl:   string;
-  fileKey:   string;
-  fileType:  string;
+  url:       string;
+  type:      string;
+  order:     number;
   isPrimary: boolean;
   createdAt: string;
 }
@@ -47,8 +48,8 @@ export async function uploadToS3(uploadUrl: string, file: File): Promise<void> {
   if (!res.ok) throw new Error(`S3 upload failed: ${res.status}`);
 }
 
-export function saveMediaRecord(body: SaveMediaRequest) {
-  return apiClient(API.media.save, {
+export function confirmMedia(body: ConfirmMediaRequest) {
+  return apiClient(API.media.confirm, {
     method: "POST",
     body:   JSON.stringify(body),
     auth:   true,
@@ -65,7 +66,7 @@ export function deleteMedia(id: string) {
 export async function uploadPropertyPhoto(
   file:       File,
   propertyId: string,
-  isPrimary:  boolean
+  order:      number = 0
 ): Promise<MediaRecord> {
   // Step 1 — get presigned URL
   const { data: d1 } = await presignUpload({ propertyId, fileName: file.name, fileType: file.type });
@@ -74,24 +75,22 @@ export async function uploadPropertyPhoto(
     const err = r1?.error as Record<string, unknown> | undefined;
     throw new Error((err?.message as string | undefined) ?? "Failed to get upload URL");
   }
-
   const presign = r1.data as Record<string, unknown>;
 
   // Step 2 — upload directly to S3
   await uploadToS3(presign.uploadUrl as string, file);
 
-  // Step 3 — save record to DB
-  const { data: d3 } = await saveMediaRecord({
+  // Step 3 — confirm with backend
+  const { data: d3 } = await confirmMedia({
     propertyId,
-    fileUrl:  presign.fileUrl  as string,
-    fileKey:  presign.fileKey  as string,
-    fileType: file.type,
-    isPrimary,
+    key:   presign.key as string,
+    type:  "IMAGE",
+    order,
   });
   const r3 = d3 as Record<string, unknown>;
   if (r3?.success !== true) {
     const err = r3?.error as Record<string, unknown> | undefined;
-    throw new Error((err?.message as string | undefined) ?? "Failed to save media record");
+    throw new Error((err?.message as string | undefined) ?? "Failed to confirm media");
   }
 
   return r3.data as MediaRecord;
