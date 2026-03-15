@@ -6,6 +6,7 @@ import { useAdminAgents } from "../hooks/useAdminAgents";
 import AdminTable from "./AdminTable";
 import AdminPagination from "./AdminPagination";
 import type { AdminAgent } from "../types/admin.types";
+import * as React from "react";
 
 export default function AdminAgentsView() {
   const { agents, meta, loading, error, query, setQuery, deleteAgent, verifyAgent } = useAdminAgents();

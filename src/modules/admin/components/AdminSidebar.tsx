@@ -53,7 +53,7 @@ export default function AdminSidebar() {
           onClick={clearAuth}
           className="w-full text-left px-3 py-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
         >
-          Sign out
+          Sign-out
         </button>
       </div>
     </aside>
