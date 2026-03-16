@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, ListFilter, Users, CreditCard,
-  User, ChevronLeft, ChevronRight, PlusSquare,
+  User, ChevronLeft, ChevronRight, PlusSquare, Home, ExternalLink,
 } from "lucide-react";
 import { useAuthStore } from "@/shared/store/auth.store";
 import { cn } from "@/shared/utils/cn";
@@ -29,18 +29,21 @@ export default function Sidebar() {
       "flex flex-col h-full bg-white border-r border-gray-200 transition-all duration-200",
       collapsed ? "w-16" : "w-56"
     )}>
-      {/* Logo */}
-      <div className={cn(
-        "flex items-center h-14 border-b border-gray-100 flex-shrink-0",
-        collapsed ? "justify-center" : "px-4 gap-2.5"
-      )}>
+      {/* Logo — clicks to homepage */}
+      <Link
+        href="/"
+        className={cn(
+          "flex items-center h-14 border-b border-gray-100 flex-shrink-0 hover:bg-gray-50 transition-colors",
+          collapsed ? "justify-center" : "px-4 gap-2.5"
+        )}
+      >
         <div className="w-7 h-7 rounded-md bg-gray-900 flex items-center justify-center flex-shrink-0">
           <span className="text-white text-xs font-bold">H</span>
         </div>
         {!collapsed && (
           <span className="text-sm font-semibold text-gray-900 truncate">HomeMapr</span>
         )}
-      </div>
+      </Link>
 
       {/* Nav */}
       <nav className="flex-1 py-4 flex flex-col gap-0.5 px-2 overflow-y-auto">
@@ -66,6 +69,27 @@ export default function Sidebar() {
             </Link>
           );
         })}
+
+        {/* Divider */}
+        <div className="my-2 border-t border-gray-100" />
+
+        {/* Back to public site */}
+        <Link
+          href="/"
+          title={collapsed ? "Back to Home" : undefined}
+          className={cn(
+            "flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors text-gray-400 hover:bg-gray-100 hover:text-gray-900",
+            collapsed && "justify-center"
+          )}
+        >
+          <Home size={16} strokeWidth={1.75} className="flex-shrink-0" />
+          {!collapsed && (
+            <span className="truncate flex items-center gap-1.5">
+              Home page
+              <ExternalLink size={11} strokeWidth={1.75} className="text-gray-300" />
+            </span>
+          )}
+        </Link>
       </nav>
 
       {/* User info */}
