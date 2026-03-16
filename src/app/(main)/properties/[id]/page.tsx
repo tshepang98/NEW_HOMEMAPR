@@ -1,42 +1,33 @@
 "use client";
-
-import { useParams }      from "next/navigation";
-import { useState }       from "react";
-import { Loader2, Bed, Bath, Maximize2, MapPin, Phone, Mail, User } from "lucide-react";
-import { useProperty }    from "@/modules/properties/hooks/useProperty";
-import Badge              from "@/shared/components/ui/Badge";
-import Button             from "@/shared/components/ui/Button";
+import { useParams }   from "next/navigation";
+import { useState }    from "react";
+import { Loader2, Bed, Bath, Maximize2, MapPin, Phone, User } from "lucide-react";
+import { useProperty } from "@/modules/properties/hooks/useProperty";
+import Badge           from "@/shared/components/ui/Badge";
+import Button          from "@/shared/components/ui/Button";
 import type { PropertySummary } from "@/modules/properties/types/property.types";
 
-// FIX: price is string | number → always coerce to Number()
 function formatPrice(price: number | string, listingType?: string): string {
   const formatted = new Intl.NumberFormat("en-ZA", {
-    style:                 "currency",
-    currency:              "ZAR",
-    maximumFractionDigits: 0,
+    style: "currency", currency: "ZAR", maximumFractionDigits: 0,
   }).format(Number(price));
   return listingType === "TO_LET" ? `${formatted}/mo` : formatted;
 }
 
-// FIX: location is optional → always optional-chain
 function getAddress(property: PropertySummary): string {
-  // Prefer structured suburb
   if (property.suburb) {
-    const parts = [
+    return [
       property.suburb.name,
       property.suburb.city?.name,
       property.suburb.city?.province?.name,
-    ].filter(Boolean);
-    return parts.join(", ");
+    ].filter(Boolean).join(", ");
   }
-  // Optional-chain legacy location
-  const parts = [
+  return [
     property.location?.address,
     property.location?.suburb,
     property.location?.city,
     property.location?.province,
-  ].filter(Boolean);
-  return parts.join(", ") || "Location not specified";
+  ].filter(Boolean).join(", ") || "Location not specified";
 }
 
 function formatType(type: string | undefined): string {
@@ -44,12 +35,18 @@ function formatType(type: string | undefined): string {
   return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const ENQUIRY_FIELDS = [
+  { key: "name",    label: "Name",         type: "text",  required: true  },
+  { key: "email",   label: "Email",        type: "email", required: true  },
+  { key: "phone",   label: "Phone",        type: "text",  required: false },
+] as const;
+
 export default function PropertyDetailPage() {
-  const { id }                    = useParams<{ id: string }>();
+  const { id }                       = useParams<{ id: string }>();
   const { property, loading, error } = useProperty(id);
-  const [enquiring, setEnquiring] = useState(false);
-  const [form, setForm]           = useState({ name: "", email: "", phone: "", message: "" });
-  const [submitted, setSubmitted] = useState(false);
+  const [enquiring, setEnquiring]    = useState(false);
+  const [form, setForm]              = useState({ name: "", email: "", phone: "", message: "" });
+  const [submitted, setSubmitted]    = useState(false);
 
   if (loading) {
     return (
@@ -75,11 +72,14 @@ export default function PropertyDetailPage() {
     e.preventDefault();
     setEnquiring(true);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/leads`, {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ ...form, propertyId: property!.id }),
-      });
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/v1/leads`,
+        {
+          method:  "POST",
+          headers: { "Content-Type": "application/json" },
+          body:    JSON.stringify({ ...form, propertyId: property!.id }),
+        }
+      );
       if (res.ok) setSubmitted(true);
     } finally {
       setEnquiring(false);
@@ -112,7 +112,6 @@ export default function PropertyDetailPage() {
           <div>
             <div className="flex items-start justify-between gap-4">
               <div>
-                {/* FIX: Number(price) resolves string | number → number */}
                 <p className="text-2xl font-bold text-gray-900">
                   {formatPrice(property.price, property.listingType)}
                 </p>
@@ -122,8 +121,6 @@ export default function PropertyDetailPage() {
                 {property.status.charAt(0) + property.status.slice(1).toLowerCase()}
               </Badge>
             </div>
-
-            {/* FIX: all location access via getAddress() which optional-chains */}
             <div className="flex items-center gap-1.5 text-sm text-gray-400 mt-2">
               <MapPin size={13} strokeWidth={1.75} />
               <span>{address}</span>
@@ -133,9 +130,9 @@ export default function PropertyDetailPage() {
           {/* Specs */}
           <div className="flex items-center gap-6 text-sm text-gray-600 border-y border-gray-100 py-4">
             <span className="text-gray-400">{formatType(property.type ?? property.propertyType)}</span>
-            {property.bedrooms   != null && <span className="flex items-center gap-1.5"><Bed      size={14} /> {property.bedrooms} bed</span>}
-            {property.bathrooms  != null && <span className="flex items-center gap-1.5"><Bath     size={14} /> {property.bathrooms} bath</span>}
-            {size                != null && <span className="flex items-center gap-1.5"><Maximize2 size={14} /> {size}m²</span>}
+            {property.bedrooms  != null && <span className="flex items-center gap-1.5"><Bed       size={14} /> {property.bedrooms} bed</span>}
+            {property.bathrooms != null && <span className="flex items-center gap-1.5"><Bath      size={14} /> {property.bathrooms} bath</span>}
+            {size               != null && <span className="flex items-center gap-1.5"><Maximize2 size={14} /> {size}m²</span>}
           </div>
 
           {/* Description */}
@@ -185,32 +182,42 @@ export default function PropertyDetailPage() {
           {/* Enquiry form */}
           <div className="bg-white border border-gray-200 rounded-xl p-5">
             <h3 className="text-sm font-semibold text-gray-900 mb-4">Send an enquiry</h3>
-
             {submitted ? (
               <p className="text-sm text-green-600 text-center py-4">
                 ✓ Enquiry sent! The agent will be in touch.
               </p>
             ) : (
               <form onSubmit={handleEnquire} className="space-y-3">
-                {(["name", "email", "phone"] as const).map((field) => (
-                  <input
-                    key={field}
-                    type={field === "email" ? "email" : "text"}
-                    placeholder={field.charAt(0).toUpperCase() + field.slice(1)}
-                    value={form[field]}
-                    onChange={(e) => setForm((f) => ({ ...f, [field]: e.target.value }))}
-                    required={field !== "phone"}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400"
-                  />
+                {ENQUIRY_FIELDS.map((field) => (
+                  <div key={field.key} className="flex flex-col gap-1">
+                    <label htmlFor={`enquiry-${field.key}`} className="sr-only">
+                      {field.label}
+                    </label>
+                    <input
+                      id={`enquiry-${field.key}`}
+                      name={field.key}
+                      type={field.type}
+                      placeholder={field.label}
+                      value={form[field.key]}
+                      onChange={(e) => setForm((f) => ({ ...f, [field.key]: e.target.value }))}
+                      required={field.required}
+                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400"
+                    />
+                  </div>
                 ))}
-                <textarea
-                  placeholder="Message"
-                  value={form.message}
-                  onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
-                  rows={3}
-                  required
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400 resize-none"
-                />
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="enquiry-message" className="sr-only">Message</label>
+                  <textarea
+                    id="enquiry-message"
+                    name="message"
+                    placeholder="Message"
+                    value={form.message}
+                    onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
+                    rows={3}
+                    required
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400 resize-none"
+                  />
+                </div>
                 <Button type="submit" fullWidth loading={enquiring}>
                   Send enquiry
                 </Button>

@@ -1,5 +1,4 @@
 // src/shared/store/auth.store.ts
-// CHANGED: UserRole "BUYER" → "USER" to match backend enum
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -24,6 +23,7 @@ interface AuthState {
 
   setAuth:     (user: AuthUser, accessToken: string, refreshToken: string) => void;
   setTokens:   (accessToken: string, refreshToken: string) => void;
+  setAgentId:  (agentId: string) => void;
   clearAuth:   () => void;
   setHydrated: () => void;
 }
@@ -52,6 +52,12 @@ export const useAuthStore = create<AuthState>()(
         }
         set((s) => ({ ...s, accessToken, refreshToken }));
       },
+
+      // Patches agentId onto the stored user after fetching GET /agents/me
+      setAgentId: (agentId: string) =>
+        set((s) => ({
+          user: s.user ? { ...s.user, agentId } : s.user,
+        })),
 
       clearAuth: () => {
         if (typeof document !== "undefined") {

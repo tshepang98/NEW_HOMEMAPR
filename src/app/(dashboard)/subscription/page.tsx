@@ -1,3 +1,4 @@
+// src/app/(dashboard)/subscription/page.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -18,9 +19,10 @@ export default function SubscriptionPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [limitData,  setLimitData]  = useState<{
-    currentCount:   number;
-    limit:          number;
-    remainingSlots: number;
+    current:  number;
+    limit:    number;
+    allowed:  boolean;
+    isFree:   boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -28,10 +30,20 @@ export default function SubscriptionPage() {
       subscriptionService.getMySubscription(),
       subscriptionService.checkListingLimit(),
     ]).then(([subRes, limitRes]) => {
-      if (subRes.data.success)   setSub(subRes.data.data);
-      if (limitRes.data.success) setLimitData(limitRes.data.data);
-      setLoading(false);
-    });
+      const sd = subRes.data as unknown as Record<string, unknown>;
+      const ld = limitRes.data as unknown as Record<string, unknown>;
+
+      if (sd?.success === true) setSub(sd.data as Subscription);
+      if (ld?.success === true) {
+        const payload = ld.data as Record<string, unknown>;
+        setLimitData({
+          current: payload.current as number ?? 0,
+          limit:   payload.limit   as number ?? 0,
+          allowed: payload.allowed as boolean ?? true,
+          isFree:  payload.isFree  as boolean ?? false,
+        });
+      }
+    }).finally(() => setLoading(false));
   }, []);
 
   async function handleCancel() {
@@ -39,12 +51,13 @@ export default function SubscriptionPage() {
     setCancelling(true);
     try {
       const { data } = await subscriptionService.cancelSubscription(sub.id);
-      if (data.success) {
+      const d = data as Record<string, unknown>;
+      if (d?.success === true) {
         addToast("Subscription cancelled.", "info");
         setCancelOpen(false);
         setSub((s) => s ? { ...s, status: "CANCELLED" } : s);
       } else {
-        addToast("message" in data ? data.message : "Failed to cancel.", "error");
+        addToast((d?.message as string | undefined) ?? "Failed to cancel.", "error");
       }
     } catch {
       addToast("Something went wrong.", "error");
@@ -78,7 +91,9 @@ export default function SubscriptionPage() {
 
   const plan     = sub.plan;
   const isActive = sub.status === "ACTIVE";
-  const endDate  = sub.endDate ? new Date(sub.endDate).toLocaleDateString("en-ZA") : null;
+  // API returns expiresAt — fall back to endDate for compat
+  const expiryStr = sub.expiresAt ?? sub.endDate;
+  const expiryDate = expiryStr ? new Date(expiryStr).toLocaleDateString("en-ZA") : null;
 
   return (
     <div className="max-w-xl flex flex-col gap-6">
@@ -87,7 +102,7 @@ export default function SubscriptionPage() {
       {/* Plan card */}
       <Card>
         <CardHeader>
-          <CardTitle>{plan.displayName} Plan</CardTitle>
+          <CardTitle>{plan.displayName ?? plan.name} Plan</CardTitle>
           <Badge variant={isActive ? "success" : "error"} dot>
             {sub.status.charAt(0) + sub.status.slice(1).toLowerCase()}
           </Badge>
@@ -99,25 +114,43 @@ export default function SubscriptionPage() {
               style:                 "currency",
               currency:              "ZAR",
               maximumFractionDigits: 0,
-            }).format(plan.price)}
+            }).format(Number(plan.price))}
           </span>
           <span className="text-sm text-gray-400 mb-1">/month</span>
         </div>
 
         <div className="grid grid-cols-2 gap-3 mb-5">
-          <FeatureRow icon={<CheckCircle2 size={14} className="text-green-500" />} label={`${plan.listingLimit} listings`} />
-          <FeatureRow icon={<CheckCircle2 size={14} className="text-green-500" />} label={`${plan.photoLimit} photos each`} />
-          {plan.featuredListings
-            ? <FeatureRow icon={<CheckCircle2 size={14} className="text-green-500" />} label="Featured listings" />
-            : <FeatureRow icon={<XCircle    size={14} className="text-gray-300"  />} label="Featured listings" muted />}
-          {plan.prioritySupport
-            ? <FeatureRow icon={<CheckCircle2 size={14} className="text-green-500" />} label="Priority support" />
-            : <FeatureRow icon={<XCircle    size={14} className="text-gray-300"  />} label="Priority support"  muted />}
+          <FeatureRow
+            icon={<CheckCircle2 size={14} className="text-green-500" />}
+            label={`${plan.listingLimit} listings`}
+          />
+          {plan.photoLimit != null && (
+            <FeatureRow
+              icon={<CheckCircle2 size={14} className="text-green-500" />}
+              label={`${plan.photoLimit} photos each`}
+            />
+          )}
+          {plan.featuredListings != null && (
+            plan.featuredListings
+              ? <FeatureRow icon={<CheckCircle2 size={14} className="text-green-500" />} label="Featured listings" />
+              : <FeatureRow icon={<XCircle size={14} className="text-gray-300" />} label="Featured listings" muted />
+          )}
+          {plan.prioritySupport != null && (
+            plan.prioritySupport
+              ? <FeatureRow icon={<CheckCircle2 size={14} className="text-green-500" />} label="Priority support" />
+              : <FeatureRow icon={<XCircle size={14} className="text-gray-300" />} label="Priority support" muted />
+          )}
+          {plan.featuredLimit > 0 && (
+            <FeatureRow
+              icon={<CheckCircle2 size={14} className="text-green-500" />}
+              label={`${plan.featuredLimit} featured slots`}
+            />
+          )}
         </div>
 
-        {endDate && (
+        {expiryDate && (
           <p className="text-xs text-gray-400 mb-4">
-            {isActive ? "Renews" : "Expires"} on {endDate}
+            {isActive ? "Renews" : "Expires"} on {expiryDate}
           </p>
         )}
 
@@ -138,17 +171,18 @@ export default function SubscriptionPage() {
             <div className="flex items-center justify-between text-sm">
               <span className="text-gray-500">Listings used</span>
               <span className="font-medium text-gray-900">
-                {limitData.currentCount} / {limitData.limit}
+                {limitData.current} / {limitData.limit}
               </span>
             </div>
             <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gray-900 rounded-full transition-all"
-                style={{ width: `${Math.min(100, (limitData.currentCount / limitData.limit) * 100)}%` }}
+                style={{ width: `${Math.min(100, (limitData.current / limitData.limit) * 100)}%` }}
               />
             </div>
             <p className="text-xs text-gray-400">
-              {limitData.remainingSlots} slot{limitData.remainingSlots !== 1 ? "s" : ""} remaining
+              {limitData.limit - limitData.current} slot{limitData.limit - limitData.current !== 1 ? "s" : ""} remaining
+              {limitData.isFree && " (free tier)"}
             </p>
           </div>
         </Card>
@@ -175,15 +209,7 @@ export default function SubscriptionPage() {
   );
 }
 
-function FeatureRow({
-  icon,
-  label,
-  muted,
-}: {
-  icon:   React.ReactNode;
-  label:  string;
-  muted?: boolean;
-}) {
+function FeatureRow({ icon, label, muted }: { icon: React.ReactNode; label: string; muted?: boolean }) {
   return (
     <div className="flex items-center gap-2">
       {icon}

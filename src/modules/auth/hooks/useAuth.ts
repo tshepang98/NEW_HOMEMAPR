@@ -23,7 +23,7 @@ function decodeJwt(token: string): Record<string, unknown> {
 async function resolveAgentId(jwtAgentId: string | undefined): Promise<string | undefined> {
   if (jwtAgentId) return jwtAgentId;
   try {
-    const { data } = await agentService.getMyAgentProfile();
+    const { data } = await agentService.getAgentMe();
     const d = data as Record<string, unknown>;
     if (d?.success === true) {
       const agent = d.data as Record<string, unknown>;
@@ -154,7 +154,6 @@ export function useAuth() {
 
       addToast("Welcome back!", "success");
 
-      // Route based on role
       const destination =
         role === "ADMIN" ? "/admin" :
         role === "AGENT" ? (redirectTo === "/" ? "/dashboard" : redirectTo) :

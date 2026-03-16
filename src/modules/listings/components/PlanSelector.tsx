@@ -8,10 +8,11 @@ import { useAuthStore } from "@/shared/store/auth.store";
 import Button from "@/shared/components/ui/Button";
 import type { Plan } from "@/modules/subscriptions/types/subscription.types";
 
-function formatPrice(price: number) {
+// API returns price as string — convert to number for formatting
+function formatPrice(price: string | number) {
   return new Intl.NumberFormat("en-ZA", {
     style: "currency", currency: "ZAR", maximumFractionDigits: 0,
-  }).format(price);
+  }).format(Number(price));
 }
 
 export default function PlanSelector() {
@@ -27,12 +28,11 @@ export default function PlanSelector() {
     async function fetchPlans() {
       try {
         const { data } = await subscriptionService.getPlans();
-        if (data.success) {
-          setPlans(data.data);
+        const d = data as unknown as Record<string, unknown>;
+        if (d?.success === true) {
+          setPlans(d.data as Plan[]);
         } else {
-          setError(
-            "message" in data ? data.message : "Could not load plans."
-          );
+          setError((d?.message as string | undefined) ?? "Could not load plans.");
         }
       } catch {
         setError("Could not connect to server. Please check your connection.");
@@ -48,16 +48,32 @@ export default function PlanSelector() {
       router.push("/login?next=/list-privately");
       return;
     }
+
+    // First subscribe to the plan, then initiate payment
     setPaying(plan.id);
     setError(null);
     try {
-      const { data } = await subscriptionService.initiatePayment({ planId: plan.id });
-      if (data.success) {
-        subscriptionService.submitPayFastForm(data.data.payfastData);
+      // Step 1: create subscription
+      const subRes  = await subscriptionService.subscribe(plan.id);
+      const subData = subRes.data as unknown as Record<string, unknown>;
+
+      if (subData?.success !== true) {
+        setError((subData?.message as string | undefined) ?? "Subscription failed.");
+        return;
+      }
+
+      const sub = subData.data as { id: string };
+
+      // Step 2: initiate PayFast payment
+      const payRes  = await subscriptionService.initiatePayment({ subscriptionId: sub.id });
+      const payData = payRes.data as unknown as Record<string, unknown>;
+
+      if (payData?.success === true) {
+        const payload = payData.data as { payfast_url: string };
+        // Redirect to PayFast checkout URL
+        window.location.href = payload.payfast_url;
       } else {
-        setError(
-          "message" in data ? data.message : "Payment initiation failed."
-        );
+        setError((payData?.message as string | undefined) ?? "Payment initiation failed.");
       }
     } catch {
       setError("Something went wrong. Please try again.");
@@ -101,7 +117,7 @@ export default function PlanSelector() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {plans.map((plan) => {
-          const isPopular = plan.name === "PLUS";
+          const isPopular = plan.name === "PLUS" || plan.name === "Standard";
           return (
             <div
               key={plan.id}
@@ -117,7 +133,7 @@ export default function PlanSelector() {
 
               <div className="mb-4">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
-                  {plan.displayName}
+                  {plan.displayName ?? plan.name}
                 </p>
                 <p className="text-2xl font-bold text-gray-900">
                   {formatPrice(plan.price)}
@@ -125,13 +141,16 @@ export default function PlanSelector() {
                 </p>
               </div>
 
-              <p className="text-xs text-gray-500 mb-4 leading-relaxed">{plan.description}</p>
-
               <ul className="flex flex-col gap-2 mb-6 flex-1">
                 <PlanFeature label={`${plan.listingLimit} listings`} />
-                <PlanFeature label={`${plan.photoLimit} photos per listing`} />
+                {plan.photoLimit != null && (
+                  <PlanFeature label={`${plan.photoLimit} photos per listing`} />
+                )}
                 {plan.featuredListings && <PlanFeature label="Featured listings" />}
                 {plan.prioritySupport  && <PlanFeature label="Priority support"  />}
+                {plan.featuredLimit > 0 && (
+                  <PlanFeature label={`${plan.featuredLimit} featured slots`} />
+                )}
               </ul>
 
               <Button

@@ -1,34 +1,19 @@
-export type PlanName = "STARTER" | "PLUS" | "PRO" | "ENTERPRISE";
+// src/modules/subscriptions/types/subscription.types.ts
 
+// From API doc: GET /plans response
 export interface Plan {
-  id:               string;
-  name:             PlanName;
-  displayName:      string;
-  price:            number;
-  listingLimit:     number;
-  photoLimit:       number;
-  featuredListings: boolean;
-  prioritySupport:  boolean;
-  description:      string;
-}
-
-export interface Subscription {
-  id:        string;
-  planId:    string;
-  plan:      Plan;
-  status:    "ACTIVE" | "CANCELLED" | "EXPIRED";
-  startDate: string;
-  endDate:   string | null;
-}
-
-export interface ListingLimitCheck {
-  success: true;
-  data: {
-    canCreate:       boolean;
-    currentCount:    number;
-    limit:           number;
-    remainingSlots:  number;
-  };
+  id:           string;
+  name:         string;           // "Standard" | "Premium" | "Free"
+  price:        string;           // "699.00" — string in API
+  billingCycle: "MONTHLY" | "YEARLY";
+  listingLimit: number;
+  featuredLimit: number;
+  isActive:     boolean;
+  // These may or may not exist depending on backend version:
+  displayName?:      string;
+  photoLimit?:       number;
+  featuredListings?: boolean;
+  prioritySupport?:  boolean;
 }
 
 export interface PlansResponse {
@@ -36,15 +21,37 @@ export interface PlansResponse {
   data:    Plan[];
 }
 
+// From API doc: GET /subscriptions/my response
+export interface Subscription {
+  id:         string;
+  status:     "ACTIVE" | "CANCELLED" | "EXPIRED";
+  startedAt:  string;
+  expiresAt:  string;           // API uses expiresAt not endDate
+  endDate?:   string;           // keep as optional alias
+  plan:       Plan;
+}
+
+// From API doc: GET /subscriptions/my/listing-limit response
+export interface ListingLimitCheck {
+  success: true;
+  data: {
+    allowed: boolean;
+    limit:   number;
+    current: number;           // API uses current not currentCount
+    isFree:  boolean;
+  };
+}
+
 export interface PaymentInitiateRequest {
-  planId: string;
+  subscriptionId: string;
 }
 
 export interface PaymentInitiateResponse {
   success: true;
   data: {
-    paymentUrl:  string;
-    payfastData: Record<string, string>;
+    payfast_url: string;
+    amount:      string;
+    reference:   string;
   };
 }
 

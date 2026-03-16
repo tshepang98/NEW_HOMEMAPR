@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 import { MapPin, DollarSign, Home, Image as ImageIcon, ChevronRight, ChevronLeft } from "lucide-react";
 import { useListingForm } from "../hooks/useListingForm";
@@ -15,8 +14,8 @@ import {
 } from "../types/listing.types";
 
 const STEPS = [
-  { id: 1, label: "Details",  icon: Home     },
-  { id: 2, label: "Location", icon: MapPin   },
+  { id: 1, label: "Details",  icon: Home      },
+  { id: 2, label: "Location", icon: MapPin    },
   { id: 3, label: "Pricing",  icon: DollarSign },
   { id: 4, label: "Photos",   icon: ImageIcon  },
 ];
@@ -29,7 +28,6 @@ export default function ListingForm({ editId }: ListingFormProps) {
   const [step,   setStep]   = useState(1);
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
   const [createdPropertyId, setCreatedPropertyId] = useState<string | null>(null);
-
   const { values, errors, loading, submitError, setField, submit } = useListingForm(editId);
 
   async function handleSubmit() {
@@ -55,9 +53,9 @@ export default function ListingForm({ editId }: ListingFormProps) {
       {/* Step indicators */}
       <div className="flex items-center gap-0 mb-8">
         {STEPS.map((s, idx) => {
-          const Icon    = s.icon;
-          const active  = step === s.id;
-          const done    = step > s.id;
+          const Icon   = s.icon;
+          const active = step === s.id;
+          const done   = step > s.id;
           return (
             <div key={s.id} className="flex items-center flex-1">
               <div className="flex flex-col items-center gap-1 flex-shrink-0">
@@ -88,6 +86,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
           <div className="flex flex-col gap-4">
             <Input
               label="Listing title"
+              name="title"
               placeholder="e.g. Spacious 3-bedroom house in Sandton"
               value={values.title}
               onChange={(e) => setField("title", e.target.value)}
@@ -95,8 +94,12 @@ export default function ListingForm({ editId }: ListingFormProps) {
               required
             />
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-gray-700">Description <span className="text-red-500">*</span></label>
+              <label htmlFor="description" className="text-sm font-medium text-gray-700">
+                Description <span className="text-red-500">*</span>
+              </label>
               <textarea
+                id="description"
+                name="description"
                 placeholder="Describe the property — features, condition, nearby amenities..."
                 value={values.description}
                 onChange={(e) => setField("description", e.target.value)}
@@ -108,6 +111,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
             <div className="grid grid-cols-2 gap-3">
               <Select
                 label="Listing type"
+                name="listingType"
                 placeholder="Select..."
                 value={values.listingType}
                 onChange={(e) => setField("listingType", e.target.value as typeof values.listingType)}
@@ -117,6 +121,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
               />
               <Select
                 label="Property type"
+                name="propertyType"
                 placeholder="Select..."
                 value={values.propertyType}
                 onChange={(e) => setField("propertyType", e.target.value as typeof values.propertyType)}
@@ -126,38 +131,10 @@ export default function ListingForm({ editId }: ListingFormProps) {
               />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <Input
-                label="Bedrooms"
-                type="number"
-                min="0"
-                placeholder="0"
-                value={values.bedrooms}
-                onChange={(e) => setField("bedrooms", e.target.value)}
-              />
-              <Input
-                label="Bathrooms"
-                type="number"
-                min="0"
-                placeholder="0"
-                value={values.bathrooms}
-                onChange={(e) => setField("bathrooms", e.target.value)}
-              />
-              <Input
-                label="Parking"
-                type="number"
-                min="0"
-                placeholder="0"
-                value={values.parkingSpots}
-                onChange={(e) => setField("parkingSpots", e.target.value)}
-              />
-              <Input
-                label="Floor m²"
-                type="number"
-                min="0"
-                placeholder="0"
-                value={values.floorSize}
-                onChange={(e) => setField("floorSize", e.target.value)}
-              />
+              <Input label="Bedrooms"  name="bedrooms"     type="number" min="0" placeholder="0" value={values.bedrooms}    onChange={(e) => setField("bedrooms",    e.target.value)} />
+              <Input label="Bathrooms" name="bathrooms"    type="number" min="0" placeholder="0" value={values.bathrooms}   onChange={(e) => setField("bathrooms",   e.target.value)} />
+              <Input label="Parking"   name="parkingSpots" type="number" min="0" placeholder="0" value={values.parkingSpots} onChange={(e) => setField("parkingSpots", e.target.value)} />
+              <Input label="Floor m²"  name="floorSize"    type="number" min="0" placeholder="0" value={values.floorSize}   onChange={(e) => setField("floorSize",   e.target.value)} />
             </div>
           </div>
         )}
@@ -167,6 +144,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
           <div className="flex flex-col gap-4">
             <Input
               label="Street address"
+              name="address"
               placeholder="e.g. 12 Main Street"
               value={values.address}
               onChange={(e) => setField("address", e.target.value)}
@@ -188,6 +166,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
             />
             <Input
               label="Postal code"
+              name="postalCode"
               placeholder="e.g. 2196"
               value={values.postalCode}
               onChange={(e) => setField("postalCode", e.target.value)}
@@ -197,6 +176,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
             <div className="grid grid-cols-2 gap-3">
               <Input
                 label="Latitude"
+                name="latitude"
                 type="number"
                 placeholder="-26.2041"
                 value={values.latitude}
@@ -206,6 +186,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
               />
               <Input
                 label="Longitude"
+                name="longitude"
                 type="number"
                 placeholder="28.0473"
                 value={values.longitude}
@@ -222,6 +203,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
           <div className="flex flex-col gap-4">
             <Input
               label="Price (ZAR)"
+              name="price"
               type="number"
               min="0"
               placeholder="e.g. 1500000"
@@ -233,14 +215,13 @@ export default function ListingForm({ editId }: ListingFormProps) {
             />
             <Input
               label="Erf size m² (optional)"
+              name="erfSize"
               type="number"
               min="0"
               placeholder="e.g. 500"
               value={values.erfSize}
               onChange={(e) => setField("erfSize", e.target.value)}
             />
-
-            {/* Summary card */}
             {values.price && (
               <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
                 <p className="text-xs text-gray-400 mb-1">Price preview</p>
@@ -293,7 +274,6 @@ export default function ListingForm({ editId }: ListingFormProps) {
         >
           Back
         </Button>
-
         {step < 4 ? (
           <Button
             onClick={() => setStep((s) => s + 1)}
@@ -303,10 +283,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
             Next
           </Button>
         ) : (
-          <Button
-            onClick={handleSubmit}
-            loading={loading}
-          >
+          <Button onClick={handleSubmit} loading={loading}>
             {editId ? "Save changes" : "Create listing"}
           </Button>
         )}

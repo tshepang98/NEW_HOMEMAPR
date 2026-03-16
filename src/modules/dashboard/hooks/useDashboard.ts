@@ -1,75 +1,127 @@
-import { useState, useEffect }  from "react";
-import { useAuthStore }         from "@/shared/store/auth.store";
-import { useMyListings }        from "@/modules/properties/hooks/useMyListings";
-import * as leadService         from "@/modules/leads/services/lead.service";
-import * as subscriptionService from "@/modules/subscriptions/services/subscription.service";
-import type { Lead }            from "@/modules/leads/types/lead.types";
+// src/modules/dashboard/hooks/useDashboard.ts
+
+import { useState, useEffect } from "react";
+import { useAuthStore }        from "@/shared/store/auth.store";
+import { useMyListings }       from "@/modules/properties/hooks/useMyListings";
+import * as agentService       from "@/modules/agents/services/agent.service";
+import * as leadService        from "@/modules/leads/services/lead.service";
+import type { Lead }           from "@/modules/leads/types/lead.types";
 
 export function useDashboard() {
   const user       = useAuthStore((s) => s.user);
-  const hasAgentId = !!user?.agentId;
+  const setAgentId = useAuthStore((s) => s.setAgentId);
 
-  const { listings, loading: listingsLoading, total: totalListings } = useMyListings();
+  // ── Resolve agentId ───────────────────────────────────────────────────────
+  // Login response includes agentId in the user object (confirmed in API doc).
+  // If missing (admin set role but no Agent record), fall back to GET /agents/me.
+  const [agentId,      setLocalAgentId] = useState<string | null>(user?.agentId ?? null);
+  const [agentLoading, setAgentLoading] = useState(!user?.agentId && user?.role === "AGENT");
 
-  const [recentLeads,  setRecentLeads]  = useState<Lead[]>([]);
-  const [totalLeads,   setTotalLeads]   = useState(0);
-  const [leadsLoading, setLeadsLoading] = useState(hasAgentId);
+  useEffect(() => {
+    if (user?.agentId) {
+      setLocalAgentId(user.agentId);
+      setAgentLoading(false);
+      return;
+    }
+    if (user?.role !== "AGENT" && user?.role !== "ADMIN") {
+      setAgentLoading(false);
+      return;
+    }
+    agentService.getAgentMe()
+      .then(({ data }) => {
+        const d = data as Record<string, unknown>;
+        if (d?.success === true) {
+          const profile = d.data as { id: string };
+          setLocalAgentId(profile.id);
+          setAgentId(profile.id);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setAgentLoading(false));
+  }, [user?.agentId, user?.role, setAgentId]);
 
-  const [canCreate,    setCanCreate]    = useState(false);
-  const [remaining,    setRemaining]    = useState<number | null>(null);
-  const [statsLoading, setStatsLoading] = useState(hasAgentId);
+  const hasAgentId = !!agentId;
+
+  // ── Agent dashboard stats ─────────────────────────────────────────────────
+  // API doc: GET /agents/me/dashboard returns:
+  // { totalProperties, activeProperties, totalLeads, newLeads,
+  //   contactedLeads, featuredListings, subscription }
+  const [dashStats,    setDashStats]    = useState<agentService.AgentDashboard | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
 
   useEffect(() => {
     if (!hasAgentId) return;
+    setStatsLoading(true);
+    agentService.getAgentDashboard()
+      .then(({ data }) => {
+        const d = data as Record<string, unknown>;
+        if (d?.success === true) {
+          setDashStats(d.data as agentService.AgentDashboard);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setStatsLoading(false));
+  }, [hasAgentId]);
 
-    let cancelled = false;
+  // ── Recent listings ───────────────────────────────────────────────────────
+  const { listings, loading: listingsLoading } = useMyListings();
 
-    // Fetch recent leads — API returns { success, data: [...], meta: {...} }
+  // ── Recent leads ──────────────────────────────────────────────────────────
+  const [recentLeads,  setRecentLeads]  = useState<Lead[]>([]);
+  const [leadsLoading, setLeadsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!hasAgentId) return;
+    setLeadsLoading(true);
     leadService.getLeads(1, 5)
       .then(({ data }) => {
-        if (cancelled) return;
-        const d    = data as unknown as Record<string, unknown>;
+        const d     = data as unknown as Record<string, unknown>;
         const items = Array.isArray(d.data) ? (d.data as Lead[]) : [];
-        const meta  = d.meta as Record<string, unknown> | undefined;
         setRecentLeads(items);
-        setTotalLeads((meta?.total as number | undefined) ?? items.length);
       })
       .catch(() => {})
-      .finally(() => { if (!cancelled) setLeadsLoading(false); });
+      .finally(() => setLeadsLoading(false));
+  }, [hasAgentId]);
 
-    // Fetch listing limit — API returns { success, data: { allowed, limit, current, remainingSlots } }
-    subscriptionService.checkListingLimit()
-      .then(({ data }) => {
-        if (cancelled) return;
-        const d       = data as unknown as Record<string, unknown>;
-        const payload = d.data as Record<string, unknown> | undefined;
-        const allowed   = (payload?.allowed         as boolean       | undefined) ?? true;
-        const limit     = payload?.limit             as number        | undefined;
-        const current   = payload?.currentCount      as number        | undefined
-                       ?? payload?.current           as number        | undefined;
-        const remaining = payload?.remainingSlots    as number        | undefined;
-        setCanCreate(allowed);
-        setRemaining(
-          remaining != null ? remaining :
-          limit != null && current != null ? limit - current : null
-        );
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setStatsLoading(false); });
+  // ── Listing limit ─────────────────────────────────────────────────────────
+  // API doc: GET /subscriptions/my/listing-limit returns:
+  // { allowed: bool, limit: number, current: number, isFree: bool }
+  const [canCreate, setCanCreate] = useState(true);
+  const [remaining, setRemaining] = useState<number | null>(null);
 
-    return () => { cancelled = true; };
+  useEffect(() => {
+    if (!hasAgentId) return;
+    import("@/modules/subscriptions/services/subscription.service").then(({ checkListingLimit }) => {
+      checkListingLimit()
+        .then(({ data }) => {
+          const d       = data as unknown as Record<string, unknown>;
+          const payload = d?.data as Record<string, unknown> | undefined;
+          if (payload) {
+            const allowed = (payload.allowed as boolean | undefined) ?? true;
+            const limit   = payload.limit   as number | undefined;
+            const current = payload.current as number | undefined;
+            setCanCreate(allowed);
+            setRemaining(limit != null && current != null ? limit - current : null);
+          }
+        })
+        .catch(() => {});
+    });
   }, [hasAgentId]);
 
   return {
     user,
+    agentId,
     hasAgentId,
+    agentLoading,
     stats: {
-      totalListings,
-      totalLeads,
+      totalListings:  dashStats?.totalProperties  ?? listings.length,
+      activeListings: dashStats?.activeProperties ?? 0,
+      totalLeads:     dashStats?.totalLeads       ?? 0,
+      newLeads:       dashStats?.newLeads         ?? 0,
       remaining,
       canCreate,
     },
-    statsLoading,
+    statsLoading: statsLoading || agentLoading,
     recentListings:  listings,
     listingsLoading,
     recentLeads,
