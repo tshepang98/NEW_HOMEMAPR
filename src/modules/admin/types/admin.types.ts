@@ -1,6 +1,4 @@
 // src/modules/admin/types/admin.types.ts
-// Notifications removed — no such endpoint in the API
-
 import type { UserRole } from "@/modules/auth/types/auth.types";
 
 export interface AdminDashboardStats {
@@ -33,16 +31,18 @@ export interface AdminAgent {
   firstName:  string;
   lastName:   string;
   phone?:     string;
+  bio?:       string;
   avatarUrl?: string;
-  isVerified: boolean;
+  verified:   boolean;       // API returns "verified" not "isVerified"
   createdAt:  string;
-  user: { id: string; email: string };
-  _count?: { properties: number };
+  user:       { id: string; email: string; role: UserRole };
+  _count?:    { properties: number };
 }
 
 export interface AdminAgentsQuery {
-  page?:  number;
-  limit?: number;
+  page?:     number;
+  limit?:    number;
+  verified?: boolean;        // filter by verified status
 }
 
 export type PropertyStatus = "DRAFT" | "ACTIVE" | "SOLD" | "RENTED" | "EXPIRED";

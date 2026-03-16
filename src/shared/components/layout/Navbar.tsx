@@ -4,20 +4,22 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Menu, X, User, LogOut, LayoutDashboard,
-  ListPlus, Home, ChevronDown,
+  Menu, X, LogOut, LayoutDashboard,
+  ListPlus, Home, ChevronDown, Heart,
+  MessageSquare, Settings,
 } from "lucide-react";
 import { useAuthStore } from "@/shared/store/auth.store";
-import { useAuth } from "@/modules/auth/hooks/useAuth";
+import { useAuth }      from "@/modules/auth/hooks/useAuth";
+import { useFavouritesStore } from "@/shared/store/favourites.store";
 import { cn } from "@/shared/utils/cn";
 
 const NAV_LINKS = [
-  { href: "/",               label: "Properties",    icon: Home     },
+  { href: "/properties",    label: "Properties",    icon: Home     },
   { href: "/list-privately", label: "List Property", icon: ListPlus },
 ];
 
 export default function Navbar() {
-  const pathname     = usePathname();
+  const pathname   = usePathname();
   const [mobileOpen,   setMobileOpen]   = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -25,6 +27,7 @@ export default function Navbar() {
   const user       = useAuthStore((s) => s.user);
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
   const { logout } = useAuth();
+  const savedCount = useFavouritesStore((s) => s.ids.length);
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -38,7 +41,9 @@ export default function Navbar() {
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
-  const initials = user?.email ? user.email.slice(0, 2).toUpperCase() : "?";
+  const initials   = user?.email ? user.email.slice(0, 2).toUpperCase() : "?";
+  const isAgent    = user?.role === "AGENT" || user?.role === "ADMIN";
+  const isUser     = user?.role === "USER";
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-gray-800 bg-gray-900">
@@ -57,7 +62,9 @@ export default function Navbar() {
         {/* Desktop nav links */}
         <div className="hidden md:flex items-center gap-1">
           {NAV_LINKS.map(({ href, label }) => {
-            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+            const active = href === "/properties"
+              ? pathname === "/properties" || pathname === "/"
+              : pathname.startsWith(href);
             return (
               <Link
                 key={href}
@@ -79,13 +86,25 @@ export default function Navbar() {
         <div className="flex items-center gap-2">
           {isLoggedIn && user ? (
             <>
-              {(user.role === "AGENT" || user.role === "ADMIN") && (
+              {/* Agent/Admin — show dashboard link */}
+              {isAgent && (
                 <Link
                   href="/dashboard"
                   className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
                 >
                   <LayoutDashboard size={14} strokeWidth={1.75} />
                   Dashboard
+                </Link>
+              )}
+
+              {/* User — show saved count */}
+              {isUser && savedCount > 0 && (
+                <Link
+                  href="/saved"
+                  className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+                >
+                  <Heart size={14} strokeWidth={1.75} className="text-red-400" />
+                  <span>{savedCount}</span>
                 </Link>
               )}
 
@@ -107,15 +126,17 @@ export default function Navbar() {
 
                 {dropdownOpen && (
                   <div className="absolute right-0 top-full mt-2 w-52 bg-white rounded-xl border border-gray-200 shadow-lg overflow-hidden z-50">
+                    {/* Account info */}
                     <div className="px-4 py-3 border-b border-gray-100">
                       <p className="text-xs text-gray-400 truncate">{user.email}</p>
-                      <p className="text-xs font-medium text-gray-700 mt-0.5">
-                        {user.role.charAt(0) + user.role.slice(1).toLowerCase()}
+                      <p className="text-xs font-medium text-gray-700 mt-0.5 capitalize">
+                        {user.role.toLowerCase()}
                       </p>
                     </div>
 
                     <div className="py-1.5">
-                      {(user.role === "AGENT" || user.role === "ADMIN") && (
+                      {/* AGENT / ADMIN links */}
+                      {isAgent && (
                         <>
                           <Link
                             href="/dashboard"
@@ -135,14 +156,41 @@ export default function Navbar() {
                           </Link>
                         </>
                       )}
-                      <Link
-                        href="/profile"
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                        onClick={() => setDropdownOpen(false)}
-                      >
-                        <User size={14} className="text-gray-400" />
-                        Profile
-                      </Link>
+
+                      {/* USER links */}
+                      {isUser && (
+                        <>
+                          <Link
+                            href="/saved"
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                            onClick={() => setDropdownOpen(false)}
+                          >
+                            <Heart size={14} className="text-gray-400" />
+                            Saved properties
+                            {savedCount > 0 && (
+                              <span className="ml-auto text-xs bg-red-100 text-red-600 font-medium px-1.5 py-0.5 rounded-full">
+                                {savedCount}
+                              </span>
+                            )}
+                          </Link>
+                          <Link
+                            href="/my-enquiries"
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                            onClick={() => setDropdownOpen(false)}
+                          >
+                            <MessageSquare size={14} className="text-gray-400" />
+                            My enquiries
+                          </Link>
+                          <Link
+                            href="/account"
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                            onClick={() => setDropdownOpen(false)}
+                          >
+                            <Settings size={14} className="text-gray-400" />
+                            Account settings
+                          </Link>
+                        </>
+                      )}
                     </div>
 
                     <div className="py-1.5 border-t border-gray-100">
@@ -183,7 +231,9 @@ export default function Navbar() {
       {mobileOpen && (
         <div className="md:hidden border-t border-gray-800 bg-gray-900 px-4 py-3 flex flex-col gap-1">
           {NAV_LINKS.map(({ href, label, icon: Icon }) => {
-            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+            const active = href === "/properties"
+              ? pathname === "/properties" || pathname === "/"
+              : pathname.startsWith(href);
             return (
               <Link
                 key={href}
@@ -199,11 +249,22 @@ export default function Navbar() {
             );
           })}
 
-          {isLoggedIn && user && (user.role === "AGENT" || user.role === "ADMIN") && (
-            <Link href="/dashboard" className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white">
-              <LayoutDashboard size={15} strokeWidth={1.75} />
-              Dashboard
-            </Link>
+          {isLoggedIn && user && (
+            <>
+              {isAgent && (
+                <Link href="/dashboard" className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white">
+                  <LayoutDashboard size={15} strokeWidth={1.75} />
+                  Dashboard
+                </Link>
+              )}
+              {isUser && (
+                <>
+                  <Link href="/saved"        className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white"><Heart         size={15} strokeWidth={1.75} />Saved</Link>
+                  <Link href="/my-enquiries" className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white"><MessageSquare size={15} strokeWidth={1.75} />My enquiries</Link>
+                  <Link href="/account"      className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white"><Settings      size={15} strokeWidth={1.75} />Account</Link>
+                </>
+              )}
+            </>
           )}
 
           {!isLoggedIn && (
