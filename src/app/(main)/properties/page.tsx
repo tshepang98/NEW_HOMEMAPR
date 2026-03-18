@@ -3,8 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Map, Grid3x3 } from "lucide-react";
-import PropertySearchBar from "@/modules/properties/components/PropertySearchBar";
-import PropertyFilters   from "@/modules/properties/components/PropertyFilters";
 import PropertyGrid      from "@/modules/properties/components/PropertyGrid";
 import PropertyMap       from "@/modules/properties/components/PropertyMap";
 import { useProperties } from "@/modules/properties/hooks/useProperties";
@@ -22,74 +20,117 @@ export default function PropertiesPage() {
   } = useProperties();
 
   return (
-    <div className="flex flex-col h-[calc(100vh-56px)]">
-
-      {/* Top bar */}
-      <div className="bg-white border-b border-gray-200 px-4 sm:px-6 py-3 flex items-center gap-3 flex-shrink-0">
-        <div className="flex-1 max-w-xl">
-          <PropertySearchBar />
+    <div className="flex flex-col h-full min-h-0">
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {/* Map */}
+        <div
+          className={cn(
+            "relative min-h-0 flex-1",
+            view === "grid" ? "hidden md:block" : "block"
+          )}
+        >
+          <PropertyMap
+            properties={properties}
+            onMarkerClick={(id) => router.push(`/properties/${id}`)}
+            chrome={false}
+            className="rounded-none border-0"
+          />
         </div>
 
-        {/* View toggle */}
-        <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden flex-shrink-0">
-          <button
-            onClick={() => setView("map")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-2 text-sm transition-colors",
-              view === "map"
-                ? "bg-gray-900 text-white"
-                : "text-gray-500 hover:bg-gray-50"
-            )}
-          >
-            <Map size={14} strokeWidth={1.75} />
-            <span className="hidden sm:inline">Map</span>
-          </button>
-          <button
-            onClick={() => setView("grid")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-2 text-sm transition-colors",
-              view === "grid"
-                ? "bg-gray-900 text-white"
-                : "text-gray-500 hover:bg-gray-50"
-            )}
-          >
-            <Grid3x3 size={14} strokeWidth={1.75} />
-            <span className="hidden sm:inline">List</span>
-          </button>
+        {/* Mobile bottom toggle bar (PWA style) */}
+        <div className="md:hidden">
+          <div className="fixed inset-x-0 bottom-0 z-[2200] border-t border-gray-800 bg-gray-900/98 backdrop-blur">
+            <div
+              className="px-4 py-3"
+              style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
+            >
+              <div className="mx-auto w-full max-w-md">
+                <div className="flex items-center justify-center">
+                  <div className="flex items-center overflow-hidden rounded-xl border border-gray-700 bg-white/5">
+                    <button
+                      type="button"
+                      onClick={() => setView("map")}
+                      className={cn(
+                        "flex items-center gap-2 px-5 py-2 text-sm font-semibold transition-colors",
+                        view === "map"
+                          ? "bg-white/10 text-white"
+                          : "text-gray-200 hover:bg-white/10 hover:text-white"
+                      )}
+                    >
+                      <Map size={16} strokeWidth={1.75} />
+                      Map
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setView("grid")}
+                      className={cn(
+                        "flex items-center gap-2 px-5 py-2 text-sm font-semibold transition-colors",
+                        view === "grid"
+                          ? "bg-white/10 text-white"
+                          : "text-gray-200 hover:bg-white/10 hover:text-white"
+                      )}
+                    >
+                      <Grid3x3 size={16} strokeWidth={1.75} />
+                      List
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* Body */}
-      <div className="flex flex-1 overflow-hidden">
-
-        {/* Filters sidebar — hidden on map view on mobile */}
-        <aside className="hidden lg:block w-64 flex-shrink-0 border-r border-gray-200 bg-white overflow-y-auto p-4">
-          <PropertyFilters />
+        {/* Results list (right) */}
+        <aside className="hidden md:flex md:flex-col md:min-h-0 w-[420px] lg:w-[480px] xl:w-[520px] flex-shrink-0 border-l border-gray-200 bg-white">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            <PropertyGrid
+              properties={properties}
+              loading={loading}
+              error={error}
+              total={total}
+              totalPages={totalPages}
+              page={page}
+              onPageChange={setPage}
+              layout="sidebar"
+            />
+          </div>
         </aside>
 
-        {/* Content */}
-        <div className="flex-1 overflow-hidden">
-          {view === "map" ? (
-            <div className="h-full p-3">
-              <PropertyMap
-                properties={properties}
-                onMarkerClick={(id) => router.push(`/properties/${id}`)}
-              />
+        {/* Mobile list view */}
+        {view === "grid" && (
+          <div className="md:hidden fixed left-0 right-0 bottom-0 z-[2100] bg-white shadow-2xl border-t">
+            <div style={{ height: "calc(100vh - var(--hm-header-h, 128px))" }} className="flex flex-col">
+              <div className="shrink-0 px-4 py-3 border-b flex items-center justify-between gap-3">
+                <div className="text-sm font-extrabold text-gray-900">
+                  {total} {total === 1 ? "result" : "results"}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setView("map")}
+                  className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
+                >
+                  Close
+                </button>
+              </div>
+              <div
+                className="min-h-0 flex-1 overflow-y-auto"
+                style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 88px)" }}
+              >
+                <div className="p-4 sm:p-6">
+                  <PropertyGrid
+                    properties={properties}
+                    loading={loading}
+                    error={error}
+                    total={total}
+                    totalPages={totalPages}
+                    page={page}
+                    onPageChange={setPage}
+                  />
+                </div>
+              </div>
             </div>
-          ) : (
-            <div className="h-full overflow-y-auto p-4 sm:p-6">
-              <PropertyGrid
-                properties={properties}
-                loading={loading}
-                error={error}
-                total={total}
-                totalPages={totalPages}
-                page={page}
-                onPageChange={setPage}
-              />
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

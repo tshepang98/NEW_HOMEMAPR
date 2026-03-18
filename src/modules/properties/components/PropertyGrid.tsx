@@ -15,10 +15,12 @@ interface PropertyGridProps {
   totalPages:   number;
   page:         number;
   onPageChange: (page: number) => void;
+  layout?:      "default" | "sidebar";
 }
 
 export default function PropertyGrid({
   properties, loading, error, total, totalPages, page, onPageChange,
+  layout = "default",
 }: PropertyGridProps) {
   const { pages, canPrev, canNext, prev, next } = usePagination({
     totalPages,
@@ -59,7 +61,13 @@ export default function PropertyGrid({
       </p>
 
       {/* Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div
+        className={
+          layout === "sidebar"
+            ? "grid grid-cols-1 md:grid-cols-2 gap-5"
+            : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
+        }
+      >
         {safeProperties.map((p) => (
           <PropertyCard key={p.id} property={p} />
         ))}

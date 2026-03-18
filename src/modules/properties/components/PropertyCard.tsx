@@ -99,9 +99,11 @@ export default function PropertyCard({ property: p }: PropertyCardProps) {
           <span className="truncate">{location}</span>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-gray-500 pt-3 border-t border-gray-100">
-          <span className="text-gray-400 text-[11px]">{formatType(type)}</span>
-          <div className="flex items-center gap-3 ml-auto">
+        <div className="flex items-center gap-3 text-xs text-gray-500 pt-3 border-t border-gray-100 min-w-0">
+          <span className="text-gray-400 text-[11px] truncate min-w-0 flex-1">
+            {formatType(type)}
+          </span>
+          <div className="flex items-center gap-3 flex-shrink-0">
             {p.bedrooms != null && (
               <span className="flex items-center gap-1">
                 <Bed size={12} strokeWidth={1.75} /> {p.bedrooms}
