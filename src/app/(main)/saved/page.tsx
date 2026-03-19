@@ -6,6 +6,7 @@ import { Heart, Loader2, MapPin, Bed, Bath } from "lucide-react";
 import { useFavouritesStore } from "@/shared/store/favourites.store";
 import { getPropertyById }    from "@/modules/properties/services/property.service";
 import type { PropertySummary } from "@/modules/properties/types/property.types";
+import { normalizeProperty } from "@/modules/properties/utils/normalizePropertyMedia";
 
 function formatPrice(price: string | number): string {
   return new Intl.NumberFormat("en-ZA", {
@@ -25,7 +26,9 @@ export default function SavedPage() {
         const items = results
           .map((r) => {
             const d = r.data as unknown as Record<string, unknown>;
-            return d?.success === true ? d.data as PropertySummary : null;
+            return d?.success === true
+              ? normalizeProperty(d.data as PropertySummary)
+              : null;
           })
           .filter(Boolean) as PropertySummary[];
         setProperties(items);

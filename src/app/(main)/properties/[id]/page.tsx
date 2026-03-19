@@ -1,10 +1,13 @@
 "use client";
-import { useParams }   from "next/navigation";
-import { useState }    from "react";
-import { Loader2, Bed, Bath, Maximize2, MapPin, Phone, User } from "lucide-react";
+import { useParams } from "next/navigation";
+import { useState, useMemo, useEffect, useRef } from "react";
+import Image from "next/image";
+import { Loader2, Bed, Bath, Maximize2, MapPin, Phone, User, ChevronRight } from "lucide-react";
 import { useProperty } from "@/modules/properties/hooks/useProperty";
-import Badge           from "@/shared/components/ui/Badge";
-import Button          from "@/shared/components/ui/Button";
+import Badge from "@/shared/components/ui/Badge";
+import Button from "@/shared/components/ui/Button";
+import { cn } from "@/shared/utils/cn";
+import { propertyImageUrls } from "@/modules/properties/utils/normalizePropertyMedia";
 import type { PropertySummary } from "@/modules/properties/types/property.types";
 
 function formatPrice(price: number | string, listingType?: string): string {
@@ -47,6 +50,34 @@ export default function PropertyDetailPage() {
   const [enquiring, setEnquiring]    = useState(false);
   const [form, setForm]              = useState({ name: "", email: "", phone: "", message: "" });
   const [submitted, setSubmitted]    = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [showThumbScrollHint, setShowThumbScrollHint] = useState(true);
+  const thumbsRef = useRef<HTMLDivElement | null>(null);
+
+  const imageUrls = useMemo(
+    () => (property ? propertyImageUrls(property) : []),
+    [property]
+  );
+
+  useEffect(() => {
+    setActiveImageIndex(0);
+  }, [id, imageUrls.join("|")]);
+
+  useEffect(() => {
+    if (activeImageIndex >= imageUrls.length) setActiveImageIndex(0);
+  }, [activeImageIndex, imageUrls.length]);
+
+  // Only show horizontal-scroll hint when thumbnails actually overflow.
+  // It remains visible until the user scrolls the strip.
+  useEffect(() => {
+    const el = thumbsRef.current;
+    if (!el || imageUrls.length <= 1) {
+      setShowThumbScrollHint(false);
+      return;
+    }
+    const hasOverflow = el.scrollWidth > el.clientWidth + 8;
+    setShowThumbScrollHint(hasOverflow);
+  }, [imageUrls.length]);
 
   if (loading) {
     return (
@@ -64,7 +95,6 @@ export default function PropertyDetailPage() {
     );
   }
 
-  const images  = property.media?.length ? property.media : [];
   const address = getAddress(property);
   const size    = property.size ?? property.floorSize ?? null;
 
@@ -93,17 +123,70 @@ export default function PropertyDetailPage() {
         {/* Left — Main content */}
         <div className="lg:col-span-2 space-y-6">
 
-          {/* Image gallery */}
-          <div className="rounded-xl overflow-hidden bg-gray-100 aspect-[16/9]">
-            {images.length > 0 ? (
-              <img
-                src={images.find((m) => m.isPrimary)?.url ?? images[0].url}
-                alt={property.title}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <span className="text-gray-300 text-6xl">🏠</span>
+          {/* Image gallery — hero + thumbnails */}
+          <div className="space-y-3">
+            <div className="relative rounded-xl overflow-hidden bg-gray-100 aspect-[16/9]">
+              {imageUrls.length > 0 ? (
+                <Image
+                  src={imageUrls[activeImageIndex] ?? imageUrls[0]}
+                  alt={property.title}
+                  fill
+                  className="object-cover"
+                  sizes="(max-width: 1024px) 100vw, 66vw"
+                  priority
+                />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="text-gray-300 text-6xl">🏠</span>
+                </div>
+              )}
+            </div>
+
+            {imageUrls.length > 1 && (
+              <div
+                ref={thumbsRef}
+                className="relative flex gap-2 overflow-x-auto pb-1 -mx-1 px-1"
+                onScroll={() => {
+                  if (!thumbsRef.current) return;
+                  const el = thumbsRef.current;
+                  const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 16;
+                  if (!atEnd) {
+                    setShowThumbScrollHint(false);
+                  }
+                }}
+              >
+                {imageUrls.map((url, i) => (
+                  <button
+                    key={`${url}-${i}`}
+                    type="button"
+                    onClick={() => setActiveImageIndex(i)}
+                    className={cn(
+                      "relative shrink-0 w-28 h-20 sm:w-32 sm:h-[5.25rem] rounded-lg overflow-hidden border-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2",
+                      i === activeImageIndex
+                        ? "border-gray-900 ring-1 ring-gray-900/10"
+                        : "border-transparent opacity-80 hover:opacity-100"
+                    )}
+                    aria-label={`Show image ${i + 1} of ${imageUrls.length}`}
+                    aria-current={i === activeImageIndex ? "true" : undefined}
+                  >
+                    <Image
+                      src={url}
+                      alt=""
+                      fill
+                      className="object-cover"
+                      sizes="128px"
+                    />
+                  </button>
+                ))}
+
+                {showThumbScrollHint && (
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                    <div className="flex items-center gap-1.5 rounded-full bg-gray-900/90 text-[11px] font-medium text-white px-2.5 py-1 shadow-md">
+                      <span>Scroll for more photos</span>
+                      <ChevronRight size={12} className="flex-shrink-0" />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -201,7 +284,7 @@ export default function PropertyDetailPage() {
                       value={form[field.key]}
                       onChange={(e) => setForm((f) => ({ ...f, [field.key]: e.target.value }))}
                       required={field.required}
-                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400"
+                      className="w-full px-3 py-2 text-sm text-gray-900 bg-white placeholder:text-gray-500 border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400"
                     />
                   </div>
                 ))}
@@ -215,7 +298,7 @@ export default function PropertyDetailPage() {
                     onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
                     rows={3}
                     required
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400 resize-none"
+                    className="w-full px-3 py-2 text-sm text-gray-900 bg-white placeholder:text-gray-500 border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400 resize-none"
                   />
                 </div>
                 <Button type="submit" fullWidth loading={enquiring}>

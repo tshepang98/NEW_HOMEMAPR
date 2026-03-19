@@ -3,6 +3,7 @@ import { usePropertyStore } from "@/shared/store/property.store";
 import { useDebounce }      from "@/shared/hooks/useDebounce";
 import * as propertyService from "../services/property.service";
 import type { PropertySummary } from "../types/property.types";
+import { normalizeProperty } from "../utils/normalizePropertyMedia";
 
 export function useProperties() {
   const [properties, setProperties] = useState<PropertySummary[]>([]);
@@ -29,7 +30,7 @@ export function useProperties() {
       if (d?.success === true) {
         const items = Array.isArray(d.data) ? (d.data as PropertySummary[]) : [];
         const meta  = d.meta as Record<string, unknown> | undefined;
-        setProperties(items);
+        setProperties(items.map((item) => normalizeProperty(item)));
         setTotal((meta?.total      as number | undefined) ?? items.length);
         setTotalPages((meta?.totalPages as number | undefined) ?? 1);
       } else {

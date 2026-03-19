@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { getPropertyById }     from "../services/property.service";
+import { normalizeProperty }   from "../utils/normalizePropertyMedia";
 import type { PropertySummary, SingleProperty, ApiError } from "../types/property.types";
 
 export function useProperty(id: string) {
@@ -19,7 +20,7 @@ export function useProperty(id: string) {
         if (cancelled) return;
         const d = data as SingleProperty | ApiError;
         if (d.success === true) {
-          setProperty((d as SingleProperty).data);
+          setProperty(normalizeProperty((d as SingleProperty).data));
         } else {
           setError((d as ApiError).message ?? "Property not found.");
         }

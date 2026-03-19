@@ -1,26 +1,190 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { ChevronDown, Minus, Plus } from "lucide-react";
 import { usePropertyStore } from "@/shared/store/property.store";
 import { cn } from "@/shared/utils/cn";
 import type { PropertySummary } from "../types/property.types";
+import {
+  getPropertyMapPosition,
+  formatMapCoordinate,
+  formatPriceForMapPill,
+} from "../utils/propertyMapPosition";
+import { buildPropertyMapPopupElement } from "../utils/propertyMapPopup";
 
 interface PropertyMapProps {
-  properties?:    PropertySummary[] | undefined | null;
+  properties?: PropertySummary[] | undefined | null;
   onMarkerClick?: (id: string) => void;
   chrome?: boolean;
   className?: string;
 }
 
 const DEFAULT_CENTER = { lat: -26.2041, lng: 28.0473 };
-const DEFAULT_ZOOM   = 11;
-const DEFAULT_MAP_TYPE: google.maps.MapTypeId = "hybrid";
+const DEFAULT_ZOOM = 11;
+const DEFAULT_MAP_TYPE = "hybrid" as google.maps.MapTypeId;
 
-function formatPricePill(price: number): string {
-  if (price >= 1_000_000) return `R${(price / 1_000_000).toFixed(1)}m`;
-  if (price >= 1_000)     return `R${(price / 1_000).toFixed(0)}k`;
-  return `R${price}`;
+const PILL_STYLE_ID = "hm-map-price-pill-styles";
+const PILL_RED = "#b91c1c";
+const PILL_RED_ACTIVE = "#7f1d1d";
+
+function injectPricePillStyles() {
+  if (typeof document === "undefined") return;
+  if (document.getElementById(PILL_STYLE_ID)) return;
+  const style = document.createElement("style");
+  style.id = PILL_STYLE_ID;
+  style.textContent = `
+    .hm-map-price-pill {
+      position: absolute;
+      z-index: 1000;
+      background: ${PILL_RED};
+      border: 1px solid rgba(255,255,255,0.95);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.18);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1;
+      transform: translate(-50%, calc(-50% - 4px));
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+      pointer-events: auto;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    .hm-map-price-pill:hover {
+      transform: translate(-50%, calc(-50% - 7px));
+      box-shadow: 0 10px 24px rgba(0,0,0,0.22);
+    }
+    .hm-map-price-pill--selected {
+      background: ${PILL_RED_ACTIVE};
+      border-color: rgba(255,255,255,0.98);
+    }
+    @media (max-width: 1023px) {
+      .hm-map-price-pill {
+        font-size: 10px;
+        padding: 3px 8px;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+/** Smooth pan + slight zoom toward listing (Old-Frontend-style focus). */
+function focusMapOnListing(map: google.maps.Map, position: google.maps.LatLngLiteral) {
+  map.panTo(position);
+  const z = map.getZoom() ?? DEFAULT_ZOOM;
+  if (z < 13) map.setZoom(Math.min(15, 13));
+}
+
+function parsePropertyPrice(price: number | string): number {
+  if (typeof price === "number") return price;
+  const n = parseFloat(String(price).replace(/,/g, ""));
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function spreadDuplicates(
+  items: Array<{ property: PropertySummary; pos: google.maps.LatLngLiteral }>
+): Array<{ property: PropertySummary; pos: google.maps.LatLngLiteral }> {
+  const groups = new Map<string, Array<{ property: PropertySummary; pos: google.maps.LatLngLiteral }>>();
+  for (const item of items) {
+    const key = `${item.pos.lat.toFixed(6)},${item.pos.lng.toFixed(6)}`;
+    const arr = groups.get(key) ?? [];
+    arr.push(item);
+    groups.set(key, arr);
+  }
+
+  const out: Array<{ property: PropertySummary; pos: google.maps.LatLngLiteral }> = [];
+  for (const arr of groups.values()) {
+    if (arr.length === 1) {
+      out.push(arr[0]);
+      continue;
+    }
+    arr.forEach((item, idx) => {
+      const angle = (idx / arr.length) * Math.PI * 2;
+      const r = 0.0012; // ~130m visual spread
+      out.push({
+        property: item.property,
+        pos: {
+          lat: item.pos.lat + Math.sin(angle) * r,
+          lng: item.pos.lng + Math.cos(angle) * r,
+        },
+      });
+    });
+  }
+  return out;
+}
+
+/**
+ * Single OverlayView implementation (avoid re-defining class per marker — breaks Maps internals).
+ */
+let PricePillOverlayCtor: (new (
+  position: google.maps.LatLngLiteral,
+  label: string,
+  selected: boolean,
+  onPillClick: (e: MouseEvent) => void
+) => google.maps.OverlayView) | null = null;
+
+function ensurePricePillOverlayCtor() {
+  if (PricePillOverlayCtor || typeof window === "undefined" || !window.google?.maps) return;
+  const maps = window.google.maps;
+
+  PricePillOverlayCtor = class PricePillOverlay extends maps.OverlayView {
+    private el: HTMLDivElement | null = null;
+
+    constructor(
+      private readonly position: google.maps.LatLngLiteral,
+      private readonly label: string,
+      private readonly selected: boolean,
+      private readonly onPillClick: (e: MouseEvent) => void
+    ) {
+      super();
+    }
+
+    onAdd() {
+      this.el = document.createElement("div");
+      this.el.className = `hm-map-price-pill${this.selected ? " hm-map-price-pill--selected" : ""}`;
+      this.el.textContent = this.label;
+      this.el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        this.onPillClick(ev);
+      });
+      const panes = this.getPanes();
+      panes?.overlayMouseTarget?.appendChild(this.el);
+    }
+
+    draw() {
+      if (!this.el) return;
+      const proj = this.getProjection();
+      if (!proj) return;
+      const pt = proj.fromLatLngToDivPixel(new maps.LatLng(this.position.lat, this.position.lng));
+      if (pt) {
+        this.el.style.left = `${pt.x}px`;
+        this.el.style.top = `${pt.y}px`;
+      }
+    }
+
+    onRemove() {
+      if (this.el?.parentNode) this.el.parentNode.removeChild(this.el);
+      this.el = null;
+    }
+  };
+}
+
+function createPricePillOverlay(
+  map: google.maps.Map,
+  position: google.maps.LatLngLiteral,
+  label: string,
+  selected: boolean,
+  onPillClick: (e: MouseEvent) => void
+): google.maps.OverlayView {
+  ensurePricePillOverlayCtor();
+  const Ctor = PricePillOverlayCtor;
+  if (!Ctor) throw new Error("Google Maps not ready for overlays");
+  const overlay = new Ctor(position, label, selected, onPillClick);
+  overlay.setMap(map);
+  return overlay;
 }
 
 export default function PropertyMap({
@@ -29,68 +193,165 @@ export default function PropertyMap({
   chrome = true,
   className,
 }: PropertyMapProps) {
-  const mapRef      = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<google.maps.Map | null>(null);
-  const overlays    = useRef<google.maps.OverlayView[]>([]);
-  const [ready,     setReady] = useState(false);
+  const overlays = useRef<google.maps.OverlayView[]>([]);
+  const infoWindowRef = useRef<google.maps.InfoWindow | null>(null);
+  const onMarkerClickRef = useRef(onMarkerClick);
+  const isDesktopMapRef = useRef(true);
+
+  const [ready, setReady] = useState(false);
   const [mapTypeOpen, setMapTypeOpen] = useState(false);
   const [mapType, setMapType] = useState<google.maps.MapTypeId>(DEFAULT_MAP_TYPE);
+  const [cursorLatLng, setCursorLatLng] = useState(DEFAULT_CENTER);
+  const [activePropertyId, setActivePropertyId] = useState<string | null>(null);
+
   const isRoadmap = mapType === "roadmap";
 
-  const setMapBounds    = usePropertyStore((s) => s.setMapBounds);
+  const setMapBounds = usePropertyStore((s) => s.setMapBounds);
   const setUseMapBounds = usePropertyStore((s) => s.setUseMapBounds);
-  const useMapBounds    = usePropertyStore((s) => s.useMapBounds);
+  const useMapBounds = usePropertyStore((s) => s.useMapBounds);
 
-  // Safe array — guard against undefined/null from parent
   const safeProperties = Array.isArray(properties) ? properties : [];
+  const markerItems = useMemo(
+    () =>
+      spreadDuplicates(
+        safeProperties
+          .map((property) => {
+            const pos = getPropertyMapPosition(property);
+            return pos ? { property, pos } : null;
+          })
+          .filter(Boolean) as Array<{ property: PropertySummary; pos: google.maps.LatLngLiteral }>
+      ),
+    [safeProperties]
+  );
 
-  // Load Google Maps script
+  useEffect(() => {
+    onMarkerClickRef.current = onMarkerClick;
+  }, [onMarkerClick]);
+
+  useEffect(() => {
+    injectPricePillStyles();
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => {
+      isDesktopMapRef.current = mq.matches;
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const listingKey = useMemo(
+    () => safeProperties.map((p) => p.id).slice().sort().join(","),
+    [safeProperties]
+  );
+  const fitCandidates = useMemo(
+    () =>
+      safeProperties
+        .map((p) => getPropertyMapPosition(p))
+        .filter(Boolean) as google.maps.LatLngLiteral[],
+    [listingKey]
+  );
+
+  // Load Google Maps script (marker library — matches Old-Frontend capability)
   useEffect(() => {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     if (!apiKey) return;
 
-    if (window.google?.maps) { setReady(true); return; }
+    if (window.google?.maps) {
+      setReady(true);
+      return;
+    }
 
-    const existing = document.querySelector("script[data-gm]");
-    if (existing) { existing.addEventListener("load", () => setReady(true)); return; }
+    const existing = document.querySelector<HTMLScriptElement>("script[data-gm]");
+    if (existing) {
+      existing.addEventListener("load", () => setReady(true));
+      return;
+    }
 
-    const script      = document.createElement("script");
-    script.src        = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
-    script.async      = true;
-    script.defer      = true;
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=marker`;
+    script.async = true;
+    script.defer = true;
     script.dataset.gm = "true";
     script.addEventListener("load", () => setReady(true));
     document.head.appendChild(script);
   }, []);
 
-  // Init map — satellite view by default
+  const openInfoForProperty = useCallback((p: PropertySummary) => {
+    const map = mapInstance.current;
+    const iw = infoWindowRef.current;
+    if (!map || !iw) return;
+    const pos = getPropertyMapPosition(p);
+    if (!pos) return;
+
+    const compact = !isDesktopMapRef.current;
+    iw.setOptions({ maxWidth: compact ? 292 : 340 });
+    const el = buildPropertyMapPopupElement(
+      p,
+      { onViewDetails: () => onMarkerClickRef.current?.(p.id) },
+      { compact }
+    );
+    iw.setContent(el);
+    iw.setPosition(pos);
+    iw.open({ map });
+  }, []);
+
+  // Init map + InfoWindow + map click (close popup, update coords)
   useEffect(() => {
     if (!ready || !mapRef.current || mapInstance.current) return;
 
-    mapInstance.current = new window.google.maps.Map(mapRef.current, {
-      center:            DEFAULT_CENTER,
-      zoom:              DEFAULT_ZOOM,
-      mapTypeId:         DEFAULT_MAP_TYPE,
-      disableDefaultUI:  true,
-      zoomControl:       false,
-      mapTypeControl:    false,
+    const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID?.trim();
+
+    const map = new window.google.maps.Map(mapRef.current, {
+      center: DEFAULT_CENTER,
+      zoom: DEFAULT_ZOOM,
+      mapTypeId: DEFAULT_MAP_TYPE,
+      disableDefaultUI: true,
+      zoomControl: false,
+      mapTypeControl: false,
+      ...(mapId ? { mapId } : {}),
+    });
+    mapInstance.current = map;
+    infoWindowRef.current = new window.google.maps.InfoWindow({ disableAutoPan: false });
+
+    const clickListener = map.addListener("click", (e: google.maps.MapMouseEvent) => {
+      const ll = e.latLng;
+      if (ll) {
+        setCursorLatLng({ lat: ll.lat(), lng: ll.lng() });
+      }
+      infoWindowRef.current?.close();
+      setActivePropertyId(null);
     });
 
-    mapInstance.current.addListener("idle", () => {
-      const map    = mapInstance.current;
-      if (!map) return;
-      const center = map.getCenter();
-      const bounds = map.getBounds();
+    map.addListener("idle", () => {
+      const m = mapInstance.current;
+      if (!m) return;
+      const center = m.getCenter();
+      const bounds = m.getBounds();
       if (!center || !bounds) return;
 
-      const ne     = bounds.getNorthEast();
-      const sw     = bounds.getSouthWest();
+      const ne = bounds.getNorthEast();
+      const sw = bounds.getSouthWest();
       const radius = Math.round(
-        Math.max(Math.abs(ne.lat() - sw.lat()), Math.abs(ne.lng() - sw.lng())) / 2 * 111
+        (Math.max(Math.abs(ne.lat() - sw.lat()), Math.abs(ne.lng() - sw.lng())) / 2) * 111
       );
 
       setMapBounds({ lat: center.lat(), lng: center.lng(), radius });
     });
+
+    return () => {
+      window.google?.maps?.event?.removeListener(clickListener);
+      overlays.current.forEach((o) => o.setMap(null));
+      overlays.current = [];
+      infoWindowRef.current?.close();
+      infoWindowRef.current = null;
+      mapInstance.current = null;
+    };
   }, [ready, setMapBounds]);
 
   useEffect(() => {
@@ -107,109 +368,46 @@ export default function PropertyMap({
     map.setZoom?.(next);
   }, []);
 
-  // Pill marker using OverlayView
-  const createPillMarker = useCallback((
-    map: google.maps.Map,
-    position: google.maps.LatLngLiteral,
-    label: string,
-    onClick: () => void
-  ) => {
-    class PillOverlay extends window.google.maps.OverlayView {
-      private el: HTMLDivElement | null = null;
+  // Fit bounds when result set changes
+  useEffect(() => {
+    if (!mapInstance.current || !ready || fitCandidates.length === 0) return;
+    if (fitCandidates.length > 200) return;
 
-      onAdd() {
-        this.el = document.createElement("div");
-        this.el.style.cssText = `
-          position: absolute;
-          background: #111827;
-          color: white;
-          font-size: 11px;
-          font-weight: 700;
-          padding: 4px 8px;
-          border-radius: 20px;
-          white-space: nowrap;
-          cursor: pointer;
-          border: 2px solid white;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.35);
-          transform: translate(-50%, -50%);
-          transition: transform 0.1s, background 0.1s;
-          user-select: none;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        `;
-        this.el.textContent = label;
-        this.el.addEventListener("mouseenter", () => {
-          if (this.el) {
-            this.el.style.background  = "#374151";
-            this.el.style.transform   = "translate(-50%, -50%) scale(1.1)";
-          }
-        });
-        this.el.addEventListener("mouseleave", () => {
-          if (this.el) {
-            this.el.style.background  = "#111827";
-            this.el.style.transform   = "translate(-50%, -50%) scale(1)";
-          }
-        });
-        this.el.addEventListener("click", onClick);
-        this.getPanes()!.overlayMouseTarget.appendChild(this.el);
-      }
-
-      draw() {
-        if (!this.el) return;
-        const proj = this.getProjection();
-        const pt   = proj.fromLatLngToDivPixel(
-          new window.google.maps.LatLng(position)
-        );
-        if (pt) {
-          this.el.style.left = `${pt.x}px`;
-          this.el.style.top  = `${pt.y}px`;
-        }
-      }
-
-      onRemove() {
-        if (this.el?.parentNode) this.el.parentNode.removeChild(this.el);
-        this.el = null;
-      }
+    const bounds = new window.google.maps.LatLngBounds();
+    for (const pos of fitCandidates) {
+      bounds.extend(pos);
     }
+    mapInstance.current.fitBounds(bounds, 60);
+  }, [listingKey, ready, fitCandidates]);
 
-    const overlay = new PillOverlay();
-    overlay.setMap(map);
-    return overlay;
-  }, []);
-
-  // Update pill markers when properties change
+  // Price pills — DB coords or approximate from suburb/city (Backend often has null lat/lng)
   useEffect(() => {
     if (!mapInstance.current || !ready) return;
 
-    // Clear old overlays
     overlays.current.forEach((o) => o.setMap(null));
     overlays.current = [];
 
-    // safeProperties is guaranteed to be an array
-    safeProperties.forEach((p) => {
-      if (!p.location?.latitude || !p.location?.longitude) return;
+    const map = mapInstance.current;
 
-      const overlay = createPillMarker(
-        mapInstance.current!,
-        { lat: p.location.latitude, lng: p.location.longitude },
-        formatPricePill(Number(p.price)),
-        () => onMarkerClick?.(p.id)
-      );
-      overlays.current.push(overlay);
-    });
+    for (const { property: p, pos } of markerItems) {
 
-    // Fit bounds if few enough markers
-    if (safeProperties.length > 0 && safeProperties.length <= 50) {
-      const bounds  = new window.google.maps.LatLngBounds();
-      let hasPoints = false;
-      safeProperties.forEach((p) => {
-        if (p.location?.latitude && p.location?.longitude) {
-          bounds.extend({ lat: p.location.latitude, lng: p.location.longitude });
-          hasPoints = true;
-        }
-      });
-      if (hasPoints) mapInstance.current.fitBounds(bounds, 60);
+      const selected = p.id === activePropertyId;
+      const priceNum = parsePropertyPrice(p.price);
+      const label = formatPriceForMapPill(priceNum);
+
+      try {
+        const overlay = createPricePillOverlay(map, pos, label, selected, () => {
+          setCursorLatLng(pos);
+          setActivePropertyId(p.id);
+          focusMapOnListing(map, pos);
+          openInfoForProperty(p);
+        });
+        overlays.current.push(overlay);
+      } catch {
+        /* maps API not fully ready */
+      }
     }
-  }, [safeProperties, ready, createPillMarker, onMarkerClick]);
+  }, [markerItems, ready, activePropertyId, openInfoForProperty]);
 
   if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
     return (
@@ -229,7 +427,19 @@ export default function PropertyMap({
     >
       <div ref={mapRef} className="w-full h-full" />
 
-      {/* Map type control (styled) */}
+      <div
+        className={cn(
+          "absolute z-30 rounded-md bg-white/95 px-3 py-2 text-xs shadow border border-gray-200/80",
+          "left-3 max-w-[min(220px,calc(100%-24px))]",
+          "bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:bottom-8"
+        )}
+      >
+        <div className="font-semibold text-gray-900">Coordinates</div>
+        <div className="text-gray-700 tabular-nums">
+          {formatMapCoordinate(cursorLatLng.lat)}, {formatMapCoordinate(cursorLatLng.lng)}
+        </div>
+      </div>
+
       <div className="absolute top-3 left-3 z-20">
         <div className="relative">
           <button
@@ -262,18 +472,20 @@ export default function PropertyMap({
               className="absolute left-0 mt-2 w-44 rounded-xl border border-gray-200 bg-white shadow-lg overflow-hidden"
               role="listbox"
             >
-              {([
-                { id: "roadmap", label: "Map" },
-                { id: "hybrid", label: "Hybrid" },
-                { id: "satellite", label: "Satellite" },
-              ] as const).map((opt) => {
+              {(
+                [
+                  { id: "roadmap", label: "Map" },
+                  { id: "hybrid", label: "Hybrid" },
+                  { id: "satellite", label: "Satellite" },
+                ] as const
+              ).map((opt) => {
                 const active = mapType === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => {
-                      setMapType(opt.id);
+                      setMapType(opt.id as google.maps.MapTypeId);
                       setMapTypeOpen(false);
                     }}
                     className={cn(
@@ -292,7 +504,6 @@ export default function PropertyMap({
         </div>
       </div>
 
-      {/* Zoom controls (styled, positioned above bottom bar on mobile) */}
       <div
         className="absolute right-3 z-20"
         style={{
@@ -333,9 +544,9 @@ export default function PropertyMap({
         </div>
       </div>
 
-      {/* Search this area toggle */}
       <div className="absolute top-3 right-3 z-10">
         <button
+          type="button"
           onClick={() => setUseMapBounds(!useMapBounds)}
           className={cn(
             "px-3 py-1.5 rounded-lg text-xs font-medium shadow-sm border transition-colors md:px-4 md:py-2 md:text-sm",

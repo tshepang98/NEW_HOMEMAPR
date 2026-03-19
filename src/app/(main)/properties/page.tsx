@@ -6,6 +6,7 @@ import { Map, Grid3x3 } from "lucide-react";
 import PropertyGrid      from "@/modules/properties/components/PropertyGrid";
 import PropertyMap       from "@/modules/properties/components/PropertyMap";
 import { useProperties } from "@/modules/properties/hooks/useProperties";
+import { useMapProperties } from "@/modules/properties/hooks/useMapProperties";
 import { cn }            from "@/shared/utils/cn";
 
 type View = "map" | "grid";
@@ -18,6 +19,7 @@ export default function PropertiesPage() {
     properties, loading, error,
     total, totalPages, page, setPage,
   } = useProperties();
+  const { properties: mapProperties } = useMapProperties();
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -30,7 +32,7 @@ export default function PropertiesPage() {
           )}
         >
           <PropertyMap
-            properties={properties}
+            properties={mapProperties}
             onMarkerClick={(id) => router.push(`/properties/${id}`)}
             chrome={false}
             className="rounded-none border-0"

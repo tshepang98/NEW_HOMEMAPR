@@ -49,7 +49,19 @@ function baseName(name: string) {
   return name.replace(" Annual", "");
 }
 
-export default function PlanSelector() {
+const LIST_PRIVATELY_PLAN_KEY = "hm_list_privately_plan";
+
+export type PlanSelectorIntent = "subscribe" | "list_privately_onboarding";
+
+type PlanSelectorProps = {
+  /**
+   * `subscribe` — start PayFast checkout (agents upgrading).
+   * `list_privately_onboarding` — save chosen plan, continue to application (no charge yet).
+   */
+  intent?: PlanSelectorIntent;
+};
+
+export default function PlanSelector({ intent = "subscribe" }: PlanSelectorProps) {
   const router     = useRouter();
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
 
@@ -106,6 +118,20 @@ export default function PlanSelector() {
       router.push("/login?next=/list-privately");
       return;
     }
+
+    if (intent === "list_privately_onboarding") {
+      try {
+        sessionStorage.setItem(
+          LIST_PRIVATELY_PLAN_KEY,
+          JSON.stringify({ id: plan.id, name: plan.name })
+        );
+      } catch {
+        /* storage blocked — still allow application step */
+      }
+      router.push("/list-privately/apply");
+      return;
+    }
+
     setPaying(plan.id);
     setError(null);
     try {
@@ -152,8 +178,18 @@ export default function PlanSelector() {
           Choose your plan
         </h1>
         <p className="text-gray-500 text-sm max-w-md mx-auto mb-6">
-          List your property and start receiving enquiries immediately.
-          Cancel anytime.
+          {intent === "list_privately_onboarding" ? (
+            <>
+              Pick the package that fits you. You&apos;ll submit a short application next, then
+              we&apos;ll email you when you&apos;re approved. You&apos;re only charged when you
+              publish after completing the listing wizard.
+            </>
+          ) : (
+            <>
+              List your property and start receiving enquiries immediately.
+              Cancel anytime.
+            </>
+          )}
         </p>
 
         {/* Billing toggle */}
@@ -276,9 +312,15 @@ export default function PlanSelector() {
                 fullWidth
                 variant={isPopular ? "primary" : "secondary"}
                 loading={paying === plan.id}
-                onClick={() => handleSelect(plan)}
+                onClick={() => void handleSelect(plan)}
               >
-                {isLoggedIn ? "Get started" : "Sign in to subscribe"}
+                {!isLoggedIn
+                  ? intent === "list_privately_onboarding"
+                    ? "Sign in to continue"
+                    : "Sign in to subscribe"
+                  : intent === "list_privately_onboarding"
+                    ? "Continue to application"
+                    : "Get started"}
               </Button>
             </div>
           );
@@ -287,16 +329,26 @@ export default function PlanSelector() {
 
       {/* Footer note */}
       <p className="text-center text-xs text-gray-400 mt-8">
-        Secure payment via PayFast. Cancel anytime — no lock-in contracts.
-        {isLoggedIn && (
+        {intent === "list_privately_onboarding" ? (
           <>
-            {" "}Already subscribed?{" "}
-            <button
-              onClick={() => router.push("/new-listing")}
-              className="text-gray-600 underline underline-offset-2 hover:text-gray-900"
-            >
-              Go straight to listing
-            </button>
+            No payment until you publish. After approval, use the listing wizard — your plan is
+            charged at checkout when you go live.
+          </>
+        ) : (
+          <>
+            Secure payment via PayFast. Cancel anytime — no lock-in contracts.
+            {isLoggedIn && (
+              <>
+                {" "}Already subscribed?{" "}
+                <button
+                  type="button"
+                  onClick={() => router.push("/new-listing")}
+                  className="text-gray-600 underline underline-offset-2 hover:text-gray-900"
+                >
+                  Go straight to listing
+                </button>
+              </>
+            )}
           </>
         )}
       </p>
