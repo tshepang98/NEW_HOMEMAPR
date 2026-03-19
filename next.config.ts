@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
   images: {
     remotePatterns: [
@@ -11,6 +10,9 @@ const nextConfig: NextConfig = {
         pathname: "/**",
       },
     ],
+    // Bypass Next.js image proxy in dev — avoids timeout when S3 is far away
+    // In production (deployed on AWS) this should be false for optimization
+    unoptimized: process.env.NODE_ENV === "development",
   },
 };
 
