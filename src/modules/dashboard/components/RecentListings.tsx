@@ -1,5 +1,5 @@
 import Link                         from "next/link";
-import { ArrowRight, Loader2 }      from "lucide-react";
+import { ArrowRight, Loader2, Eye }      from "lucide-react";
 import Card                         from "@/shared/components/ui/Card";
 import Badge                        from "@/shared/components/ui/Badge";
 import type { PropertySummary }     from "@/modules/properties/types/property.types";
@@ -69,6 +69,10 @@ export default function RecentListings({ listings, loading }: RecentListingsProp
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-gray-900 truncate">{l.title}</p>
                   <p className="text-xs text-gray-400 truncate">{getLocation(l)}</p>
+                  <p className="text-[11px] text-gray-500 inline-flex items-center gap-1.5 mt-0.5">
+                    <Eye size={12} strokeWidth={1.75} className="text-gray-400" />
+                    {l.viewCount ?? 0} {l.viewCount === 1 ? "view" : "views"}
+                  </p>
                 </div>
                 <Badge variant={l.status === "ACTIVE" ? "success" : "default"} dot>
                   {l.status.charAt(0) + l.status.slice(1).toLowerCase()}

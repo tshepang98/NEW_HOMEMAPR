@@ -36,6 +36,7 @@ export interface PropertyAgent {
   firstName: string;
   lastName:  string;
   avatarUrl: string | null;
+  bio?:       string | null;
   phone:     string;
   verified:  boolean;
 }
@@ -48,6 +49,7 @@ export interface PropertySummary {
   type:          PropertyType;
   listingType?:  ListingType;
   status:        PropertyStatus;
+  viewCount?:    number | null;
   bedrooms:      number | null;
   bathrooms:     number | null;
   parkingSpaces: number | null;
@@ -93,7 +95,7 @@ export interface PropertyQueryParams {
   limit?:        number;
   search?:       string;
   listingType?:  ListingType | "";
-  propertyType?: PropertyType | "";
+  type?: PropertyType | "";
   minPrice?:     number | "";
   maxPrice?:     number | "";
   bedrooms?:     number | "";

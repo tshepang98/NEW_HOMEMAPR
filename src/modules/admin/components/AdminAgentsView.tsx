@@ -7,6 +7,7 @@ import { useAdminAgents } from "../hooks/useAdminAgents";
 import AdminTable      from "./AdminTable";
 import AdminPagination from "./AdminPagination";
 import type { AdminAgent } from "../types/admin.types";
+import Button from "@/shared/components/ui/Button";
 
 const TABS = [
   { label: "All agents",   value: undefined       },
@@ -157,14 +158,12 @@ export default function AdminAgentsView() {
       {/* Filter tabs */}
       <div className="flex items-center gap-1 mb-5 bg-gray-100 p-1 rounded-xl w-fit">
         {TABS.map((tab) => (
-          <button
+          <Button
             key={String(tab.value)}
             onClick={() => handleTabChange(tab.value)}
-            className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
-              activeTab === tab.value
-                ? "bg-white text-gray-900 shadow-sm"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
+            size="sm"
+            variant={activeTab === tab.value ? "secondary" : "ghost"}
+            className="px-4"
           >
             {tab.label}
             {tab.value === false && pendingCount > 0 && (
@@ -172,7 +171,7 @@ export default function AdminAgentsView() {
                 {pendingCount}
               </span>
             )}
-          </button>
+          </Button>
         ))}
       </div>
 

@@ -1,7 +1,7 @@
 // src/modules/dashboard/components/DashboardView.tsx
 
 import Link                         from "next/link";
-import { ListFilter, Users, CreditCard, TrendingUp, PlusSquare, ArrowRight, Bell } from "lucide-react";
+import { ListFilter, Users, CreditCard, TrendingUp, PlusSquare, ArrowRight, Bell, Eye } from "lucide-react";
 import StatCard                     from "./StatCard";
 import RecentListings               from "./RecentListings";
 import RecentLeads                  from "./RecentLeads";
@@ -51,6 +51,8 @@ export default function DashboardView({
     );
   }
 
+  const totalViews = (recentListings ?? []).reduce((sum, p) => sum + (p.viewCount ?? 0), 0);
+
   return (
     <div className="flex flex-col gap-6 max-w-5xl">
 
@@ -86,7 +88,7 @@ export default function DashboardView({
       )}
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
           icon={ListFilter}
           label="My listings"
@@ -110,6 +112,12 @@ export default function DashboardView({
           label="Subscription"
           value="Active"
           href="/subscription"
+        />
+        <StatCard
+          icon={Eye}
+          label="Total views"
+          value={statsLoading ? "—" : totalViews}
+          href="/my-listings"
         />
       </div>
 

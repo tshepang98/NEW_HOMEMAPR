@@ -4,13 +4,16 @@ import { useState, useEffect } from "react";
 import Select from "@/shared/components/ui/Select";
 import * as locationService from "../services/location.service";
 
+interface Option { value: string; label: string; }
+
 interface LocationCascadeProps {
-  province:    string;
-  city:        string;
-  suburb:      string;
-  onProvince:  (v: string) => void;
-  onCity:      (v: string) => void;
-  onSuburb:    (v: string) => void;
+  // These are IDs not names
+  provinceId:   string;
+  cityId:       string;
+  suburbId:     string;
+  onProvince:   (id: string, name: string) => void;
+  onCity:       (id: string, name: string) => void;
+  onSuburb:     (id: string, name: string) => void;
   errors?: {
     province?: string;
     city?:     string;
@@ -19,71 +22,116 @@ interface LocationCascadeProps {
 }
 
 export default function LocationCascade({
-  province, city, suburb,
+  provinceId, cityId, suburbId,
   onProvince, onCity, onSuburb,
   errors = {},
 }: LocationCascadeProps) {
-  const [provinces, setProvinces] = useState<{ value: string; label: string }[]>([]);
-  const [cities,    setCities]    = useState<{ value: string; label: string }[]>([]);
-  const [suburbs,   setSuburbs]   = useState<{ value: string; label: string }[]>([]);
+  const [provinces, setProvinces] = useState<Option[]>([]);
+  const [cities,    setCities]    = useState<Option[]>([]);
+  const [suburbs,   setSuburbs]   = useState<Option[]>([]);
+  const [loadingP,  setLoadingP]  = useState(false);
+  const [loadingC,  setLoadingC]  = useState(false);
+  const [loadingS,  setLoadingS]  = useState(false);
 
   // Load provinces once
   useEffect(() => {
+    setLoadingP(true);
     locationService.getProvinces().then(({ data }) => {
-      if (data.success) {
-        setProvinces(data.data.map((p) => ({ value: p.name, label: p.name })));
+      const d = data as unknown as Record<string, unknown>;
+      if (d?.success === true) {
+        const items = d.data as { id: string; name: string }[];
+        setProvinces(items.map((p) => ({ value: p.id, label: p.name })));
       }
-    });
+    }).finally(() => setLoadingP(false));
   }, []);
 
   // Load cities when province changes
   useEffect(() => {
-    if (!province) { setCities([]); return; }
-    locationService.getCities(province).then(({ data }) => {
-      if (data.success) {
-        setCities(data.data.map((c) => ({ value: c.name, label: c.name })));
+    if (!provinceId) { setCities([]); return; }
+    setLoadingC(true);
+    locationService.getCities(provinceId).then(({ data }) => {
+      const d = data as unknown as Record<string, unknown>;
+      if (d?.success === true) {
+        const items = d.data as { id: string; name: string }[];
+        setCities(items.map((c) => ({ value: c.id, label: c.name })));
       }
-    });
-  }, [province]);
+    }).finally(() => setLoadingC(false));
+  }, [provinceId]);
 
   // Load suburbs when city changes
   useEffect(() => {
-    if (!city) { setSuburbs([]); return; }
-    locationService.getSuburbs(city).then(({ data }) => {
-      if (data.success) {
-        setSuburbs(data.data.map((s) => ({ value: s.name, label: s.name })));
+    if (!cityId) { setSuburbs([]); return; }
+    setLoadingS(true);
+    locationService.getSuburbs(cityId).then(({ data }) => {
+      const d = data as unknown as Record<string, unknown>;
+      if (d?.success === true) {
+        const items = d.data as { id: string; name: string }[];
+        setSuburbs(items.map((s) => ({ value: s.id, label: s.name })));
       }
-    });
-  }, [city]);
+    }).finally(() => setLoadingS(false));
+  }, [cityId]);
+
+  function handleProvince(id: string) {
+    const name = provinces.find((p) => p.value === id)?.label ?? "";
+    onProvince(id, name);
+    onCity("", "");
+    onSuburb("", "");
+    setCities([]);
+    setSuburbs([]);
+  }
+
+  function handleCity(id: string) {
+    const name = cities.find((c) => c.value === id)?.label ?? "";
+    onCity(id, name);
+    onSuburb("", "");
+    setSuburbs([]);
+  }
+
+  function handleSuburb(id: string) {
+    const name = suburbs.find((s) => s.value === id)?.label ?? "";
+    onSuburb(id, name);
+  }
 
   return (
     <div className="flex flex-col gap-3">
       <Select
         label="Province"
-        placeholder="Select province"
-        value={province}
-        onChange={(e) => { onProvince(e.target.value); onCity(""); onSuburb(""); }}
+        name="province"
+        placeholder={loadingP ? "Loading..." : "Select province"}
+        value={provinceId}
+        onChange={(e) => handleProvince(e.target.value)}
         options={provinces}
         error={errors.province}
+        disabled={loadingP}
         required
       />
       <Select
         label="City"
-        placeholder={province ? "Select city" : "Select province first"}
-        value={city}
-        onChange={(e) => { onCity(e.target.value); onSuburb(""); }}
+        name="city"
+        placeholder={
+          !provinceId ? "Select province first" :
+          loadingC    ? "Loading cities..."     :
+                        "Select city"
+        }
+        value={cityId}
+        onChange={(e) => handleCity(e.target.value)}
         options={cities}
-        disabled={!province}
+        disabled={!provinceId || loadingC}
         error={errors.city}
         required
       />
       <Select
         label="Suburb"
-        placeholder={city ? "Select suburb" : "Select city first"}
-        value={suburb}
-        onChange={(e) => onSuburb(e.target.value)}
+        name="suburb"
+        placeholder={
+          !cityId    ? "Select city first"   :
+          loadingS   ? "Loading suburbs..."  :
+                       "Select suburb"
+        }
+        value={suburbId}
+        onChange={(e) => handleSuburb(e.target.value)}
         options={suburbs}
-        disabled={!city}
+        disabled={!cityId || loadingS}
         error={errors.suburb}
         required
       />

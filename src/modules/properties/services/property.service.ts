@@ -85,3 +85,10 @@ export async function deleteProperty(id: string): Promise<DeleteResult> {
     { method: "DELETE", auth: true }
   );
 }
+
+export async function recordPropertyView(id: string) {
+  return apiClient<{ success: boolean; message?: string } | ApiError>(
+    API.properties.view(id),
+    { method: "PATCH", auth: false }
+  );
+}

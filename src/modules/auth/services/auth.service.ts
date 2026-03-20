@@ -26,8 +26,16 @@ export async function logout() {
 }
 
 export async function getMe() {
-  return apiClient(API.auth.me, {
+  return apiClient(API.users.me, {
     method: "GET",
     auth:   true,
+  });
+}
+
+export async function refresh(refreshToken: string) {
+  return apiClient(API.auth.refresh, {
+    method: "POST",
+    body:   JSON.stringify({ refreshToken }),
+    auth:   false,
   });
 }

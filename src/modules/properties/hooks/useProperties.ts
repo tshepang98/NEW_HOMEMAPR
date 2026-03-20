@@ -21,12 +21,13 @@ export function useProperties() {
     try {
       const params = store.toQueryParams();
 
-      const { data } = debouncedSearch
-        ? await propertyService.searchProperties({ ...params, search: debouncedSearch })
-        : await propertyService.getProperties(params);
+      // Always use getProperties — handles all filters including search and type
+      const { data } = await propertyService.getProperties({
+        ...params,
+        ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      });
 
       const d = data as unknown as Record<string, unknown>;
-
       if (d?.success === true) {
         const items = Array.isArray(d.data) ? (d.data as PropertySummary[]) : [];
         const meta  = d.meta as Record<string, unknown> | undefined;

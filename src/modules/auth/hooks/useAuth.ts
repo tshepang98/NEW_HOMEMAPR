@@ -156,7 +156,8 @@ export function useAuth() {
 
       const destination =
         role === "ADMIN" ? "/admin" :
-        role === "AGENT" ? (redirectTo === "/" ? "/dashboard" : redirectTo) :
+        // Agents should land on the public home page after login
+        role === "AGENT" ? "/" :
         redirectTo === "/dashboard" ? "/" : redirectTo;
 
       router.push(destination);
@@ -168,42 +169,61 @@ export function useAuth() {
   }, [setAuth, addToast, router]);
 
   const logout = useCallback(async () => {
+    // Never block the UI on the backend logout call.
+    // If the API (or DB) is slow/down, awaiting here causes the "long sign out" experience.
     setLoading(true);
-    try {
-      await authService.logout();
-    } catch {
-      // Always clear local state even if backend call fails
-    } finally {
-      clearAuth();
-      addToast("Signed out successfully.", "info");
-      router.push("/login");
-      setLoading(false);
-    }
+
+    // Start backend logout, but don't await it.
+    const logoutPromise = authService.logout().catch(() => undefined);
+
+    clearAuth();
+    addToast("Signed out successfully.", "info");
+    router.push("/login");
+    setLoading(false);
+
+    // Keep TypeScript happy; also ensures unhandled rejections don't happen.
+    void logoutPromise;
   }, [clearAuth, addToast, router]);
 
   const restoreSession = useCallback(async () => {
     if (!isLoggedIn || !accessToken) return;
     try {
-      const { data } = await authService.getMe();
-      const d = data as Record<string, unknown>;
+      // Important: refresh the access token so JWT `role` / `agentId`
+      // reflect any admin changes without waiting for the old token to expire.
+      let newAccessToken   = accessToken;
+      let newRefreshToken  = refreshToken ?? "";
 
-      if (d?.success === true) {
-        const userObj = d.data as Record<string, unknown>;
-        const role    = userObj.role as "USER" | "AGENT" | "ADMIN";
-        const agentId = role === "AGENT"
-          ? await resolveAgentId(userObj.agentId as string | undefined)
-          : userObj.agentId as string | undefined;
-        setAuth(
-          {
-            id:    userObj.id    as string,
-            email: userObj.email as string,
-            role,
-            agentId,
-          },
-          accessToken,
-          refreshToken ?? ""
-        );
+      if (refreshToken) {
+        const { data } = await authService.refresh(refreshToken);
+        const d = data as unknown as { accessToken?: string; refreshToken?: string };
+
+        if (d?.accessToken) {
+          newAccessToken  = d.accessToken;
+          newRefreshToken = d.refreshToken ?? refreshToken;
+        }
       }
+
+      const payload = decodeJwt(newAccessToken);
+      const role    = payload.role as "USER" | "AGENT" | "ADMIN";
+
+      // If the JWT can't be decoded (or is missing critical fields), keep the existing session.
+      if (!payload?.sub || !payload?.email || !role) return;
+
+      // If JWT doesn't contain agentId (or it's stale), resolve from backend.
+      const agentId = role === "AGENT"
+        ? await resolveAgentId(payload.agentId as string | undefined)
+        : (payload.agentId as string | undefined);
+
+      setAuth(
+        {
+          id:    payload.sub    as string,
+          email: payload.email  as string,
+          role,
+          agentId: role === "AGENT" ? agentId : payload.agentId as string | undefined,
+        },
+        newAccessToken,
+        newRefreshToken
+      );
     } catch {
       console.warn("[restoreSession] failed — keeping existing session");
     }

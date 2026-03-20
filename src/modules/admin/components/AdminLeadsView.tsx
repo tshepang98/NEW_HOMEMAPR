@@ -5,6 +5,7 @@ import { useAdminLeads } from "../hooks/useAdminLeads";
 import AdminTable from "./AdminTable";
 import AdminPagination from "./AdminPagination";
 import type { AdminLead, LeadStatus } from "../types/admin.types";
+import Select from "@/shared/components/ui/Select";
 
 const statusColors: Record<LeadStatus, string> = {
   NEW:       "bg-blue-100 text-blue-700",
@@ -38,16 +39,24 @@ export default function AdminLeadsView() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Leads</h1>
-        <select
-          value={query.status ?? ""}
-          onChange={(e) => setQuery({ ...query, status: (e.target.value as LeadStatus) || undefined, page: 1 })}
-          className="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white"
-        >
-          <option value="">All Statuses</option>
-          {(["NEW","CONTACTED","QUALIFIED","CLOSED"] as LeadStatus[]).map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
+        <div className="min-w-[220px]">
+          <Select
+            label={undefined}
+            placeholder="All Statuses"
+            value={query.status ?? ""}
+            onChange={(e) =>
+              setQuery({
+                ...query,
+                status: e.target.value ? (e.target.value as LeadStatus) : undefined,
+                page: 1,
+              })
+            }
+            options={(["NEW", "CONTACTED", "QUALIFIED", "CLOSED"] as LeadStatus[]).map((s) => ({
+              value: s,
+              label: s,
+            }))}
+          />
+        </div>
       </div>
       <AdminTable columns={columns} data={leads} loading={loading} error={error} keyField="id" />
       <AdminPagination

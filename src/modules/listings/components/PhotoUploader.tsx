@@ -4,7 +4,8 @@ import { useState, useRef, useCallback } from "react";
 import Image from "next/image";
 import { X, Loader2, ImagePlus, CheckCircle2 } from "lucide-react";
 import { useUiStore }  from "@/shared/store/ui.store";
-import { useAuthStore } from "@/shared/store/auth.store";
+import { API }          from "@/config/api.config";
+import { apiClient }    from "@/shared/services/api.client";
 import type { DraftPhoto } from "../types/listing.types";
 
 interface PhotoUploaderProps {
@@ -13,8 +14,6 @@ interface PhotoUploaderProps {
   onChange:   (photos: DraftPhoto[]) => void;
   maxPhotos?: number;
 }
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export default function PhotoUploader({
   propertyId,
@@ -25,35 +24,39 @@ export default function PhotoUploader({
   const [uploading, setUploading] = useState<Set<string>>(new Set());
   const inputRef   = useRef<HTMLInputElement>(null);
   const addToast   = useUiStore((s) => s.addToast);
-  const accessToken = useAuthStore((s) => s.accessToken);
+  // Note: we intentionally do NOT manually attach this token to `fetch` requests.
+  // We'll use `apiClient` for presign/save because it auto-refreshes on `401 Token expired`.
 
   const uploadPhoto = useCallback(
     async (draft: DraftPhoto, order: number, currentPhotos: DraftPhoto[]) => {
-      const token = accessToken ?? useAuthStore.getState().accessToken;
-      if (!token) throw new Error("Not authenticated");
-
-      // Step 1 — get presigned URL
-      const presignRes = await fetch(`${API_BASE}/media/presign`, {
-        method:  "POST",
-        headers: {
-          "Content-Type":  "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
+      // Step 1 — get presigned URL (auto-refreshes if token is expired)
+      const { data: presignResponse } = await apiClient<{
+        success: boolean;
+        data: { uploadUrl: string; fileUrl: string; fileKey: string };
+        message?: string;
+      }>(API.media.presign, {
+        method: "POST",
         body: JSON.stringify({
           propertyId,
           fileName: draft.file.name,
-          fileType: draft.file.type,   // API expects fileType not contentType
+          fileType: draft.file.type, // API expects `fileType`
+          fileSize: draft.file.size, // backend validates size
         }),
+        auth: true,
       });
 
-      const presignData = await presignRes.json();
-      if (!presignData.success) throw new Error(presignData.message ?? "Presign failed");
-
-      const { uploadUrl, fileUrl } = presignData.data as {
-        uploadUrl: string;
-        fileKey:   string;
-        fileUrl:   string;
+      const presign = presignResponse as unknown as {
+        success?: boolean;
+        message?: string;
+        data?: { uploadUrl?: string; fileUrl?: string };
       };
+
+      if (presign?.success !== true || !presign.data?.uploadUrl || !presign.data?.fileUrl) {
+        throw new Error(presign?.message ?? "Presign failed");
+      }
+
+      const uploadUrl = presign.data.uploadUrl;
+      const fileUrl = presign.data.fileUrl;
 
       // Step 2 — PUT directly to S3 (NO Authorization header)
       const s3Res = await fetch(uploadUrl, {
@@ -63,28 +66,35 @@ export default function PhotoUploader({
       });
       if (!s3Res.ok) throw new Error(`S3 upload failed: ${s3Res.status}`);
 
-      // Step 3 — save media record
-      // API expects: { propertyId, url, type, order }
-      const saveRes = await fetch(`${API_BASE}/media/save`, {
-        method:  "POST",
-        headers: {
-          "Content-Type":  "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
+      // Step 3 — save media record (auto-refreshes if token is expired)
+      const { data: saveResponse } = await apiClient<{
+        success: boolean;
+        message?: string;
+        data: { id: string; url: string };
+      }>(API.media.save, {
+        method: "POST",
         body: JSON.stringify({
           propertyId,
-          url:   fileUrl,              // use fileUrl from presign response
-          type:  "IMAGE",
-          order,                       // 0 = cover, 1, 2, 3...
+          url: fileUrl, // use fileUrl from presign response
+          type: "IMAGE",
+          order, // 0 = cover, 1, 2, ...
         }),
+        auth: true,
       });
 
-      const saveData = await saveRes.json();
-      if (!saveData.success) throw new Error(saveData.message ?? "Save failed");
+      const save = saveResponse as unknown as {
+        success?: boolean;
+        message?: string;
+        data?: { id?: string; url?: string };
+      };
 
-      return saveData.data as { id: string; url: string };
+      if (save?.success !== true || !save.data?.id || !save.data?.url) {
+        throw new Error(save?.message ?? "Save failed");
+      }
+
+      return save.data as { id: string; url: string };
     },
-    [propertyId, accessToken]
+    [propertyId]
   );
 
   const addFiles = useCallback(

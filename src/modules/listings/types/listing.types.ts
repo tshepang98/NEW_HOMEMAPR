@@ -1,57 +1,50 @@
-export type PropertyType =
-  | "HOUSE"
-  | "APARTMENT"
-  | "TOWNHOUSE"
-  | "VACANT_LAND"
-  | "FARM"
-  | "COMMERCIAL";
+// src/modules/listings/types/listing.types.ts
 
-export type ListingType = "FOR_SALE" | "TO_LET";
+export type PropertyType  = "HOUSE" | "APARTMENT" | "TOWNHOUSE" | "LAND" | "COMMERCIAL";
+export type ListingType   = "FOR_SALE" | "TO_LET";
+export type PropertyStatus = "ACTIVE" | "DRAFT" | "SOLD" | "LET" | "EXPIRED";
 
+export const PROPERTY_TYPE_OPTIONS: { label: string; value: PropertyType }[] = [
+  { label: "House",      value: "HOUSE"      },
+  { label: "Apartment",  value: "APARTMENT"  },
+  { label: "Townhouse",  value: "TOWNHOUSE"  },
+  { label: "Land",       value: "LAND"       },
+  { label: "Commercial", value: "COMMERCIAL" },
+];
+
+export const LISTING_TYPE_OPTIONS: { label: string; value: ListingType }[] = [
+  { label: "For Sale", value: "FOR_SALE" },
+  { label: "To Let",   value: "TO_LET"   },
+];
+
+// Form values — uses IDs for location, no lat/lng (auto-geocoded by backend)
 export interface ListingFormValues {
-  // Basic
   title:        string;
   description:  string;
   price:        string;
-  listingType:  ListingType | "";
-  propertyType: PropertyType | "";
-
-  // Features
+  listingType:  string;
+  propertyType: string;
   bedrooms:     string;
   bathrooms:    string;
   parkingSpots: string;
   floorSize:    string;
   erfSize:      string;
-
-  // Location
   address:      string;
-  suburb:       string;
-  city:         string;
-  province:     string;
   postalCode:   string;
-  latitude:     string;
-  longitude:    string;
+  // Location — stored as IDs (sent to API) + names (for display only)
+  provinceId:   string;
+  provinceName: string;
+  cityId:       string;
+  cityName:     string;
+  suburbId:     string;
+  suburbName:   string;
 }
 
 export interface DraftPhoto {
-  id:       string;        // temp client-side id
+  id:       string;
   file:     File;
-  preview:  string;        // object URL
+  preview:  string;
   uploaded: boolean;
-  mediaId?: string;        // set after backend save
-  url?:     string;        // set after S3 upload
+  mediaId?: string;
+  url?:     string;
 }
-
-export const PROPERTY_TYPE_OPTIONS = [
-  { value: "HOUSE",       label: "House"        },
-  { value: "APARTMENT",   label: "Apartment"    },
-  { value: "TOWNHOUSE",   label: "Townhouse"    },
-  { value: "VACANT_LAND", label: "Vacant Land"  },
-  { value: "FARM",        label: "Farm"         },
-  { value: "COMMERCIAL",  label: "Commercial"   },
-] as const;
-
-export const LISTING_TYPE_OPTIONS = [
-  { value: "FOR_SALE", label: "For Sale" },
-  { value: "TO_LET",   label: "To Let"   },
-] as const;

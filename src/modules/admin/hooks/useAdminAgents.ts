@@ -40,21 +40,27 @@ export function useAdminAgents(initialQuery?: AdminAgentsQuery) {
     fetch();
   };
 
-  // Toggle verify/unverify — backend handles the toggle
+  // Toggle verify/unverify — backend toggles and returns new state
   const verifyAgent = async (agentId: string, userId: string) => {
     setVerifying(agentId);
     try {
-      // Verify/unverify the agent profile (backend toggles)
-      await adminService.verifyAgent(agentId);
-      // Find current agent to know current role
-      const agent = agents.find((a) => a.id === agentId);
-      if (agent) {
-        // If we just verified → upgrade role to AGENT
-        // If we just unverified → downgrade role to USER
-        const newRole = agent.verified ? "USER" : "AGENT";
-        await adminService.changeUserRole(userId, newRole);
+      const { data } = await adminService.verifyAgent(agentId);
+      const d = data as unknown as Record<string, unknown>;
+      const updated = d?.data as { verified: boolean } | undefined;
+
+      if (updated != null) {
+        // Update state from response — no refetch needed
+        const newVerified = updated.verified;
+        setAgents((prev) =>
+          prev.map((a) =>
+            a.id === agentId ? { ...a, verified: newVerified } : a
+          )
+        );
+        // Sync user role
+        await adminService.changeUserRole(userId, newVerified ? "AGENT" : "USER");
+      } else {
+        fetch();
       }
-      fetch();
     } catch {
       setError("Failed to update agent verification");
     } finally {

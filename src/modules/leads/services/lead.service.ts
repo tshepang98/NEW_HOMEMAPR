@@ -32,3 +32,28 @@ export async function deleteLead(id: string): Promise<MutateResult> {
     { method: "DELETE", auth: true }
   );
 }
+
+export async function createLead(body: {
+  propertyId: string;
+  name:       string;
+  email:      string;
+  phone?:     string;
+  message:    string;
+  source?:    string;
+}) {
+  return apiClient<{ success: boolean; message: string } | ApiError>(
+    API.leads.create,
+    {
+      method: "POST",
+      body:   JSON.stringify({
+        propertyId: body.propertyId,
+        name:       body.name,
+        email:      body.email,
+        phone:      body.phone ?? undefined,
+        message:    body.message,
+        source:     body.source ?? "WEBSITE",
+      }),
+      auth: false, // public endpoint — guest or logged-in users can enquire
+    }
+  );
+}

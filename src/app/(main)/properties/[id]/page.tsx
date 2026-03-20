@@ -2,10 +2,13 @@
 import { useParams } from "next/navigation";
 import { useState, useMemo, useEffect, useRef } from "react";
 import Image from "next/image";
-import { Loader2, Bed, Bath, Maximize2, MapPin, Phone, User, ChevronRight } from "lucide-react";
+import { Loader2, Bed, Bath, Maximize2, MapPin, Phone, User, ChevronRight, Eye } from "lucide-react";
 import { useProperty } from "@/modules/properties/hooks/useProperty";
+import { useLeadEnquiry } from "@/modules/leads/hooks/useLeadEnquiry";
+import { useRecordPropertyView } from "@/modules/properties/hooks/useRecordPropertyView";
 import Badge from "@/shared/components/ui/Badge";
 import Button from "@/shared/components/ui/Button";
+import { useAuthStore } from "@/shared/store/auth.store";
 import { cn } from "@/shared/utils/cn";
 import { propertyImageUrls } from "@/modules/properties/utils/normalizePropertyMedia";
 import type { PropertySummary } from "@/modules/properties/types/property.types";
@@ -47,12 +50,21 @@ const ENQUIRY_FIELDS = [
 export default function PropertyDetailPage() {
   const { id }                       = useParams<{ id: string }>();
   const { property, loading, error } = useProperty(id);
-  const [enquiring, setEnquiring]    = useState(false);
+  useRecordPropertyView(id);
   const [form, setForm]              = useState({ name: "", email: "", phone: "", message: "" });
-  const [submitted, setSubmitted]    = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [showThumbScrollHint, setShowThumbScrollHint] = useState(true);
   const thumbsRef = useRef<HTMLDivElement | null>(null);
+
+  const role = useAuthStore((s) => s.user?.role);
+  const canSendEnquiry = role !== "AGENT" && role !== "ADMIN";
+
+  const {
+    loading: enquiring,
+    submitted,
+    error: enquiryError,
+    submit,
+  } = useLeadEnquiry(id);
 
   const imageUrls = useMemo(
     () => (property ? propertyImageUrls(property) : []),
@@ -97,24 +109,6 @@ export default function PropertyDetailPage() {
 
   const address = getAddress(property);
   const size    = property.size ?? property.floorSize ?? null;
-
-  async function handleEnquire(e: React.FormEvent) {
-    e.preventDefault();
-    setEnquiring(true);
-    try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/v1/leads`,
-        {
-          method:  "POST",
-          headers: { "Content-Type": "application/json" },
-          body:    JSON.stringify({ ...form, propertyId: property!.id }),
-        }
-      );
-      if (res.ok) setSubmitted(true);
-    } finally {
-      setEnquiring(false);
-    }
-  }
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
@@ -207,6 +201,11 @@ export default function PropertyDetailPage() {
             <div className="flex items-center gap-1.5 text-sm text-gray-400 mt-2">
               <MapPin size={13} strokeWidth={1.75} />
               <span>{address}</span>
+              <span className="mx-2 text-gray-300">•</span>
+              <span className="inline-flex items-center gap-1">
+                <Eye size={13} strokeWidth={1.75} />
+                {property.viewCount ?? 0} views
+              </span>
             </div>
           </div>
 
@@ -251,6 +250,11 @@ export default function PropertyDetailPage() {
                   )}
                 </div>
               </div>
+              {property.agent.bio && (
+                <p className="text-sm text-gray-600 leading-relaxed mb-3 whitespace-pre-line">
+                  {property.agent.bio}
+                </p>
+              )}
               {property.agent.phone && (
                 <a
                   href={`tel:${property.agent.phone}`}
@@ -265,12 +269,31 @@ export default function PropertyDetailPage() {
           {/* Enquiry form */}
           <div className="bg-white border border-gray-200 rounded-xl p-5">
             <h3 className="text-sm font-semibold text-gray-900 mb-4">Send an enquiry</h3>
-            {submitted ? (
+
+            {!canSendEnquiry ? (
+              <p className="text-sm text-gray-600">
+                Enquiries are managed from your dashboard.
+              </p>
+            ) : submitted ? (
               <p className="text-sm text-green-600 text-center py-4">
                 ✓ Enquiry sent! The agent will be in touch.
               </p>
             ) : (
-              <form onSubmit={handleEnquire} className="space-y-3">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const ok = await submit({
+                    name: form.name,
+                    email: form.email,
+                    phone: form.phone || undefined,
+                    message: form.message,
+                  });
+                  if (ok) {
+                    setForm({ name: "", email: "", phone: "", message: "" });
+                  }
+                }}
+                className="space-y-3"
+              >
                 {ENQUIRY_FIELDS.map((field) => (
                   <div key={field.key} className="flex flex-col gap-1">
                     <label htmlFor={`enquiry-${field.key}`} className="sr-only">
@@ -301,6 +324,13 @@ export default function PropertyDetailPage() {
                     className="w-full px-3 py-2 text-sm text-gray-900 bg-white placeholder:text-gray-500 border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400 resize-none"
                   />
                 </div>
+
+                {enquiryError && (
+                  <p className="text-xs text-red-500 text-center -mt-1">
+                    {enquiryError}
+                  </p>
+                )}
+
                 <Button type="submit" fullWidth loading={enquiring}>
                   Send enquiry
                 </Button>

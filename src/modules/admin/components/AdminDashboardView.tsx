@@ -2,16 +2,15 @@
 "use client";
 
 import { useAdminDashboard } from "../hooks/useAdminDashboard";
-
-const statCards = [
-  { key: "totalUsers",          label: "Total Users",          color: "bg-blue-50   text-blue-700"    },
-  { key: "totalAgents",         label: "Total Agents",         color: "bg-purple-50 text-purple-700"  },
-  { key: "totalProperties",     label: "Total Properties",     color: "bg-green-50  text-green-700"   },
-  { key: "activeProperties",    label: "Active Listings",      color: "bg-emerald-50 text-emerald-700" },
-  { key: "totalLeads",          label: "Total Leads",          color: "bg-yellow-50 text-yellow-700"  },
-  { key: "activeSubscriptions", label: "Active Subscriptions", color: "bg-orange-50 text-orange-700"  },
-  { key: "totalRevenue",        label: "Total Revenue (ZAR)",  color: "bg-rose-50   text-rose-700"    },
-];
+import StatCard from "@/modules/dashboard/components/StatCard";
+import {
+  Users,
+  Home,
+  ClipboardList,
+  MessageSquare,
+  Repeat,
+  DollarSign,
+} from "lucide-react";
 
 export default function AdminDashboardView() {
   const { stats, loading, error } = useAdminDashboard();
@@ -19,23 +18,24 @@ export default function AdminDashboardView() {
   if (loading) return <div className="p-8 text-gray-400">Loading dashboard...</div>;
   if (error)   return <div className="p-8 text-red-500">{error}</div>;
 
+  const totalRevenue = Number((stats as any)?.totalRevenue ?? 0);
+
   return (
-    <div>
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Platform Overview</h1>
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-        {statCards.map(({ key, label, color }) => {
-          const [bg, text] = color.split(" ");
-          return (
-            <div key={key} className={`rounded-xl p-5 ${bg}`}>
-              <p className="text-xs font-medium text-gray-500 mb-1">{label}</p>
-              <p className={`text-2xl font-bold ${text}`}>
-                {key === "totalRevenue"
-                  ? `R${Number(stats?.[key as keyof typeof stats] ?? 0).toLocaleString("en-ZA")}`
-                  : String(stats?.[key as keyof typeof stats] ?? 0)}
-              </p>
-            </div>
-          );
-        })}
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-gray-900">Platform Overview</h1>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <StatCard icon={Users} label="Total Users" value={(stats as any)?.totalUsers ?? 0} />
+        <StatCard icon={Home} label="Total Agents" value={(stats as any)?.totalAgents ?? 0} />
+        <StatCard icon={ClipboardList} label="Total Properties" value={(stats as any)?.totalProperties ?? 0} />
+        <StatCard icon={ClipboardList} label="Active Listings" value={(stats as any)?.activeProperties ?? 0} />
+        <StatCard icon={MessageSquare} label="Total Leads" value={(stats as any)?.totalLeads ?? 0} />
+        <StatCard icon={Repeat} label="Active Subscriptions" value={(stats as any)?.activeSubscriptions ?? 0} />
+        <StatCard
+          icon={DollarSign}
+          label="Total Revenue (ZAR)"
+          value={`R${totalRevenue.toLocaleString("en-ZA")}`}
+        />
       </div>
     </div>
   );

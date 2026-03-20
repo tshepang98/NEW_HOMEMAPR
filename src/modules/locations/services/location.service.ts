@@ -18,31 +18,61 @@ export interface ApiError {
   message: string;
 }
 
+export async function getCountries() {
+  return apiClient<{ success: true; data: LocationItem[] } | ApiError>(
+    API.locations.countries,
+    { method: "GET", auth: false }
+  );
+}
+
 export async function getProvinces() {
+  // Backend requires `countryId`. Since the UI doesn't select a country, we default to:
+  // - "South Africa" if present
+  // - otherwise, the first available country.
+  const { data } = await getCountries();
+  const countries = Array.isArray((data as any)?.data)
+    ? (data as any).data as Array<{ id: string; name: string; code?: string }>
+    : [];
+  const selected =
+    countries.find((c) => c.code === "ZA") ??
+    countries.find((c) => c.name?.toLowerCase() === "south africa") ??
+    countries[0];
+
+  if (!selected?.id) {
+    return {
+      data: {
+        success: false,
+        message: "No countries found. Cannot load provinces.",
+      } as ApiError,
+    };
+  }
+
   return apiClient<LocationsResponse | ApiError>(
-    API.locations.provinces,
+    API.locations.provincesByCountry(selected.id),
     { method: "GET", auth: false }
   );
 }
 
 export async function getCities(provinceId?: string) {
-  const url = provinceId
-    ? `${API.locations.cities}?provinceId=${encodeURIComponent(provinceId)}`
-    : API.locations.cities;
-  return apiClient<LocationsResponse | ApiError>(url, { method: "GET", auth: false });
+  if (!provinceId) return { data: { success: false, message: "provinceId is required" } as ApiError };
+  return apiClient<LocationsResponse | ApiError>(
+    `${API.locations.citiesByProvince(provinceId)}?page=1&limit=100`,
+    { method: "GET", auth: false }
+  );
 }
 
 export async function getSuburbs(cityId?: string) {
-  const url = cityId
-    ? `${API.locations.suburbs}?cityId=${encodeURIComponent(cityId)}`
-    : API.locations.suburbs;
-  return apiClient<LocationsResponse | ApiError>(url, { method: "GET", auth: false });
+  if (!cityId) return { data: { success: false, message: "cityId is required" } as ApiError };
+  return apiClient<LocationsResponse | ApiError>(
+    `${API.locations.suburbsByCity(cityId)}?page=1&limit=100`,
+    { method: "GET", auth: false }
+  );
 }
 
 export async function searchSuburbs(q: string) {
   if (q.length < 2) return { data: { success: true as const, data: [] } };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.search}?q=${encodeURIComponent(q)}&type=suburb`,
+    `${API.locations.suburbSearch}?q=${encodeURIComponent(q)}&page=1&limit=20`,
     { method: "GET", auth: false }
   );
 }
@@ -50,7 +80,7 @@ export async function searchSuburbs(q: string) {
 export async function searchCities(q: string) {
   if (q.length < 2) return { data: { success: true as const, data: [] } };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.search}?q=${encodeURIComponent(q)}&type=city`,
+    `${API.locations.citySearch}?q=${encodeURIComponent(q)}&page=1&limit=20`,
     { method: "GET", auth: false }
   );
 }

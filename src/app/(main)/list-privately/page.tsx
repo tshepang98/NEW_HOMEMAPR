@@ -3,6 +3,7 @@
 import { useAuthStore } from "@/shared/store/auth.store";
 import PlanSelector from "@/modules/listings/components/PlanSelector";
 import Button from "@/shared/components/ui/Button";
+import Link from "next/link";
 import { Home, ArrowRight } from "lucide-react";
 
 // ─── Guest CTA (not logged in) ────────────────────────────────────────────────
@@ -41,8 +42,33 @@ export default function ListPrivatelyPage() {
 
   if (!isLoggedIn) return <GuestCTA />;
 
-  // Agent or Admin → subscription / checkout flow
-  if (user?.role === "AGENT" || user?.role === "ADMIN") {
+  // Admins should not create listings.
+  if (user?.role === "ADMIN") {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+        <div className="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-6">
+          <Home size={28} className="text-gray-700" strokeWidth={1.5} />
+        </div>
+        <h1 className="text-2xl font-semibold text-gray-900 mb-3">
+          Admin accounts can’t list properties
+        </h1>
+        <p className="text-gray-500 text-sm max-w-sm mx-auto mb-8">
+          Use the admin panel to manage users, agents, properties, and subscriptions.
+        </p>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <Link href="/admin">
+            <Button>Go to admin dashboard</Button>
+          </Link>
+          <Link href="/properties">
+            <Button variant="secondary">Browse properties</Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // AGENT → upgrade plan / subscriptions flow
+  if (user?.role === "AGENT") {
     return <PlanSelector intent="subscribe" />;
   }
 

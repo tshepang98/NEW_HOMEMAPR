@@ -7,9 +7,11 @@ import AdminTable from "./AdminTable";
 import AdminPagination from "./AdminPagination";
 import type { AdminUser } from "../types/admin.types";
 import type { UserRole } from "@/shared/store/auth.store";
+import Select from "@/shared/components/ui/Select";
+import Button from "@/shared/components/ui/Button";
 
 export default function AdminUsersView() {
-  const { users, meta, loading, error, query, setQuery, deleteUser, verifyUser, changeRole } = useAdminUsers();
+  const { users, meta, loading, error, query, setQuery, deleteUser, changeRole } = useAdminUsers();
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const columns = [
@@ -29,11 +31,19 @@ export default function AdminUsersView() {
     },
     { key: "isVerified", label: "Verified",
       render: (row: AdminUser) => (
-        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-          row.isVerified ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"
-        }`}>
-          {row.isVerified ? "Yes" : "No"}
-        </span>
+        row.role === "AGENT" ? (
+          <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+              row.agent?.verified ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"
+            }`}
+          >
+            {row.agent?.verified ? "Yes" : "No"}
+          </span>
+        ) : (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+            N/A
+          </span>
+        )
       )
     },
     { key: "isDeleted",  label: "Status",
@@ -49,12 +59,6 @@ export default function AdminUsersView() {
     { key: "actions",    label: "",
       render: (row: AdminUser) => (
         <div className="flex gap-2">
-          {!row.isVerified && (
-            <button onClick={() => verifyUser(row.id)}
-              className="text-xs text-blue-600 hover:underline">
-              Verify
-            </button>
-          )}
           {row.role !== "ADMIN" && !row.isDeleted && (
             <button onClick={() => setConfirmDelete(row.id)}
               className="text-xs text-red-500 hover:underline">
@@ -71,25 +75,42 @@ export default function AdminUsersView() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Users</h1>
         <div className="flex gap-3">
-          <select
+          <Select
+            label={undefined}
+            placeholder="All Roles"
             value={query.role ?? ""}
-            onChange={(e) => setQuery({ ...query, role: (e.target.value as UserRole) || undefined, page: 1 })}
-            className="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white"
-          >
-            <option value="">All Roles</option>
-            <option value="USER">USER</option>
-            <option value="AGENT">AGENT</option>
-            <option value="ADMIN">ADMIN</option>
-          </select>
-          <select
+            onChange={(e) =>
+              setQuery({
+                ...query,
+                role: e.target.value ? (e.target.value as UserRole) : undefined,
+                page: 1,
+              })
+            }
+            options={[
+              { value: "USER", label: "USER" },
+              { value: "AGENT", label: "AGENT" },
+              { value: "ADMIN", label: "ADMIN" },
+            ]}
+            className="min-w-[190px]"
+          />
+
+          <Select
+            label={undefined}
+            placeholder="All"
             value={query.isVerified === undefined ? "" : String(query.isVerified)}
-            onChange={(e) => setQuery({ ...query, isVerified: e.target.value === "" ? undefined : e.target.value === "true", page: 1 })}
-            className="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white"
-          >
-            <option value="">All</option>
-            <option value="true">Verified</option>
-            <option value="false">Unverified</option>
-          </select>
+            onChange={(e) =>
+              setQuery({
+                ...query,
+                isVerified: e.target.value === "" ? undefined : e.target.value === "true",
+                page: 1,
+              })
+            }
+            options={[
+              { value: "true", label: "Verified" },
+              { value: "false", label: "Unverified" },
+            ]}
+            className="min-w-[190px]"
+          />
         </div>
       </div>
 
@@ -106,14 +127,24 @@ export default function AdminUsersView() {
             <h2 className="text-lg font-semibold text-gray-900 mb-2">Delete User?</h2>
             <p className="text-sm text-gray-500 mb-6">This is a soft delete — the record is kept but marked as deleted.</p>
             <div className="flex gap-3 justify-end">
-              <button onClick={() => setConfirmDelete(null)}
-                className="px-4 py-2 text-sm rounded-lg border border-gray-200 hover:bg-gray-50">
-                Cancel
-              </button>
-              <button onClick={() => { deleteUser(confirmDelete); setConfirmDelete(null); }}
-                className="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700">
-                Delete
-              </button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setConfirmDelete(null)}
+                      >
+                        Cancel
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => {
+                          void deleteUser(confirmDelete);
+                          setConfirmDelete(null);
+                        }}
+                      >
+                        Delete
+                      </Button>
             </div>
           </div>
         </div>

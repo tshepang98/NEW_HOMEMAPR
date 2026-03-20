@@ -15,6 +15,7 @@ export interface AdminUser {
   email:      string;
   role:       UserRole;
   isVerified: boolean;
+  agent?:     { id: string; verified: boolean } | null;
   isDeleted:  boolean;
   createdAt:  string;
 }
@@ -54,6 +55,7 @@ export interface AdminProperty {
   status:    PropertyStatus;
   type:      PropertyType;
   price:     string;
+  viewCount?: number;
   isDeleted: boolean;
   createdAt: string;
   agent:  { id: string; firstName: string; lastName: string };

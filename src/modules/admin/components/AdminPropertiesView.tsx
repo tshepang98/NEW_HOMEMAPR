@@ -5,6 +5,7 @@ import { useAdminProperties } from "../hooks/useAdminProperties";
 import AdminTable from "./AdminTable";
 import AdminPagination from "./AdminPagination";
 import type { AdminProperty, PropertyStatus, PropertyType } from "../types/admin.types";
+import Select from "@/shared/components/ui/Select";
 
 const statusColors: Record<PropertyStatus, string> = {
   ACTIVE:  "bg-green-100 text-green-700",
@@ -37,6 +38,12 @@ export default function AdminPropertiesView() {
     { key: "price",   label: "Price",
       render: (row: AdminProperty) => `R${Number(row.price).toLocaleString("en-ZA")}`
     },
+    { key: "viewCount", label: "Views",
+      render: (row: AdminProperty) => {
+        const n = row.viewCount ?? 0;
+        return `${n} ${n === 1 ? "view" : "views"}`;
+      }
+    },
     { key: "suburb",  label: "Location",
       render: (row: AdminProperty) => `${row.suburb.name}, ${row.suburb.city.name}`
     },
@@ -60,26 +67,41 @@ export default function AdminPropertiesView() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Properties</h1>
         <div className="flex gap-3">
-          <select
+          <Select
+            label={undefined}
+            placeholder="All Statuses"
             value={query.status ?? ""}
-            onChange={(e) => setQuery({ ...query, status: (e.target.value as PropertyStatus) || undefined, page: 1 })}
-            className="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white"
-          >
-            <option value="">All Statuses</option>
-            {(["DRAFT","ACTIVE","SOLD","RENTED","EXPIRED"] as PropertyStatus[]).map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-          <select
+            onChange={(e) =>
+              setQuery({
+                ...query,
+                status: e.target.value ? (e.target.value as PropertyStatus) : undefined,
+                page: 1,
+              })
+            }
+            options={(["DRAFT", "ACTIVE", "SOLD", "RENTED", "EXPIRED"] as PropertyStatus[]).map((s) => ({
+              value: s,
+              label: s,
+            }))}
+            className="min-w-[220px]"
+          />
+
+          <Select
+            label={undefined}
+            placeholder="All Types"
             value={query.type ?? ""}
-            onChange={(e) => setQuery({ ...query, type: (e.target.value as PropertyType) || undefined, page: 1 })}
-            className="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white"
-          >
-            <option value="">All Types</option>
-            {(["HOUSE","APARTMENT","LAND","COMMERCIAL"] as PropertyType[]).map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
+            onChange={(e) =>
+              setQuery({
+                ...query,
+                type: e.target.value ? (e.target.value as PropertyType) : undefined,
+                page: 1,
+              })
+            }
+            options={(["HOUSE", "APARTMENT", "LAND", "COMMERCIAL"] as PropertyType[]).map((t) => ({
+              value: t,
+              label: t,
+            }))}
+            className="min-w-[200px]"
+          />
           <label className="flex items-center gap-2 text-sm text-gray-600">
             <input
               type="checkbox"

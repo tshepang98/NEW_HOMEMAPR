@@ -68,7 +68,7 @@ export const usePropertyStore = create<PropertyState>()((set, get) => ({
 
     if (filters.search)       params.search       = filters.search;
     if (filters.listingType)  params.listingType  = filters.listingType;
-    if (filters.propertyType) params.propertyType = filters.propertyType;
+    if (filters.propertyType) params.type = filters.propertyType;
     if (filters.minPrice)     params.minPrice     = filters.minPrice;
     if (filters.maxPrice)     params.maxPrice     = filters.maxPrice;
     if (filters.bedrooms)     params.bedrooms     = filters.bedrooms;

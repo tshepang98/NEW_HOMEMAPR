@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link          from "next/link";
-import { Plus, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Plus, Loader2, Pencil, Trash2, Eye } from "lucide-react";
 import { useMyListings }  from "@/modules/properties/hooks/useMyListings";
 import { deleteProperty } from "@/modules/properties/services/property.service";
 import Badge  from "@/shared/components/ui/Badge";
@@ -92,6 +92,10 @@ export default function MyListingsPage() {
                 <p className="text-sm font-semibold text-gray-900 truncate">{l.title}</p>
                 {/* FIX: optional-chain location, prefer suburb object */}
                 <p className="text-xs text-gray-400 truncate">{getLocation(l)}</p>
+                <p className="text-xs text-gray-500 inline-flex items-center gap-1.5">
+                  <Eye size={13} strokeWidth={1.75} className="text-gray-400" />
+                  {l.viewCount ?? 0} {l.viewCount === 1 ? "view" : "views"}
+                </p>
                 <p className="text-sm font-medium text-gray-700 mt-0.5">{formatPrice(l.price)}</p>
               </div>
 

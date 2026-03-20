@@ -68,3 +68,46 @@ export async function createAgentProfile(body: {
     auth:   true,
   });
 }
+
+export async function uploadAgentAvatar(file: File): Promise<AgentUpdateResult> {
+  const { data: presignResponse } = await apiClient<unknown>(API.agents.avatarPresign, {
+    method: "POST",
+    body: JSON.stringify({
+      fileName: file.name,
+      fileType: file.type,
+      fileSize: file.size,
+    }),
+    auth: true,
+  });
+
+  // Backend returns: { success: boolean; data: { uploadUrl; key; fileUrl } }
+  const d = presignResponse as unknown as {
+    success?: boolean;
+    message?: string;
+    data?: { uploadUrl?: string; fileUrl?: string; key?: string };
+  };
+
+  if (d?.success !== true || !d.data?.uploadUrl || !d.data?.fileUrl) {
+    throw new Error(d?.message ?? "Failed to generate upload URL");
+  }
+
+  const presign = d.data;
+
+  await fetch(presign.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
+  }).then((res) => {
+    if (!res.ok) throw new Error(`S3 upload failed: ${res.status}`);
+  });
+
+  return apiClient<{
+    success: boolean;
+    message?: string;
+    data: AgentProfile;
+  }>(API.agents.avatarSave, {
+    method: "POST",
+    body: JSON.stringify({ avatarUrl: presign.fileUrl }),
+    auth: true,
+  }) as unknown as AgentUpdateResult;
+}

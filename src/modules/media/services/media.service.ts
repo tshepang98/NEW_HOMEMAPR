@@ -49,7 +49,7 @@ export async function uploadToS3(uploadUrl: string, file: File): Promise<void> {
 }
 
 export function confirmMedia(body: ConfirmMediaRequest) {
-  return apiClient(API.media.confirm, {
+  return apiClient(API.media.save, {
     method: "POST",
     body:   JSON.stringify(body),
     auth:   true,

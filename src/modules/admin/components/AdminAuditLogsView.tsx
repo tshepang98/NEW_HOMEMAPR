@@ -5,6 +5,7 @@ import { useAuditLogs } from "../hooks/useAuditLogs";
 import AdminTable from "./AdminTable";
 import AdminPagination from "./AdminPagination";
 import type { AdminAuditLog } from "../types/admin.types";
+import Select from "@/shared/components/ui/Select";
 
 export default function AdminAuditLogsView() {
   const { logs, meta, loading, error, query, setQuery } = useAuditLogs();
@@ -29,17 +30,20 @@ export default function AdminAuditLogsView() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Audit Logs</h1>
-        <select
-          value={query.entity ?? ""}
-          onChange={(e) => setQuery({ ...query, entity: e.target.value || undefined, page: 1 })}
-          className="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white"
-        >
-          <option value="">All Entities</option>
-          <option value="User">User</option>
-          <option value="Agent">Agent</option>
-          <option value="Property">Property</option>
-          <option value="Subscription">Subscription</option>
-        </select>
+        <div className="min-w-[220px]">
+          <Select
+            label={undefined}
+            placeholder="All Entities"
+            value={query.entity ?? ""}
+            onChange={(e) => setQuery({ ...query, entity: e.target.value || undefined, page: 1 })}
+            options={[
+              { value: "User", label: "User" },
+              { value: "Agent", label: "Agent" },
+              { value: "Property", label: "Property" },
+              { value: "Subscription", label: "Subscription" },
+            ]}
+          />
+        </div>
       </div>
       <AdminTable columns={columns} data={logs} loading={loading} error={error} keyField="id" />
       <AdminPagination

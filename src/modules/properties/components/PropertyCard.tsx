@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Bed, Bath, Maximize2, MapPin, ChevronLeft, ChevronRight } from "lucide-react";
+import { Bed, Bath, Maximize2, MapPin, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import type { PropertySummary } from "../types/property.types";
 import Badge from "@/shared/components/ui/Badge";
 import { cn } from "@/shared/utils/cn";
@@ -117,6 +117,7 @@ export default function PropertyCard({ property: p }: PropertyCardProps) {
   const location = getLocation(p);
   const type = p.type ?? p.propertyType;
   const size = p.size ?? p.floorSize ?? null;
+  const views = p.viewCount ?? 0;
 
   const badges = (
     <>
@@ -154,6 +155,12 @@ export default function PropertyCard({ property: p }: PropertyCardProps) {
           <div className="flex items-center gap-1 text-xs text-gray-400 mb-3">
             <MapPin size={11} strokeWidth={1.75} className="flex-shrink-0" />
             <span className="truncate">{location}</span>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-gray-500 mb-3">
+            <span className="inline-flex items-center gap-1 text-gray-400">
+              <Eye size={12} strokeWidth={1.75} />
+              {views} {views === 1 ? "view" : "views"}
+            </span>
           </div>
           <div className="flex items-center gap-3 text-xs text-gray-500 pt-3 border-t border-gray-100 min-w-0">
             <span className="text-gray-400 text-[11px] truncate min-w-0 flex-1">{formatType(type)}</span>
@@ -226,6 +233,12 @@ export default function PropertyCard({ property: p }: PropertyCardProps) {
           <MapPin size={11} strokeWidth={1.75} className="flex-shrink-0" />
           <span className="truncate">{location}</span>
         </div>
+          <div className="flex items-center gap-2 text-xs text-gray-500 mb-3">
+            <span className="inline-flex items-center gap-1 text-gray-400">
+              <Eye size={12} strokeWidth={1.75} />
+              {views} {views === 1 ? "view" : "views"}
+            </span>
+          </div>
         <div className="flex items-center gap-3 text-xs text-gray-500 pt-3 border-t border-gray-100 min-w-0">
           <span className="text-gray-400 text-[11px] truncate min-w-0 flex-1">{formatType(type)}</span>
           <div className="flex items-center gap-3 flex-shrink-0">

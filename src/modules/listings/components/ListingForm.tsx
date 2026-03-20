@@ -1,12 +1,17 @@
 "use client";
+
 import { useState } from "react";
-import { MapPin, DollarSign, Home, Image as ImageIcon, ChevronRight, ChevronLeft } from "lucide-react";
-import { useListingForm } from "../hooks/useListingForm";
-import PhotoUploader      from "./PhotoUploader";
-import LocationCascade    from "@/modules/locations/components/LocationCascade";
-import Input    from "@/shared/components/ui/Input";
-import Select   from "@/shared/components/ui/Select";
-import Button   from "@/shared/components/ui/Button";
+import { useRouter } from "next/navigation";
+import {
+  MapPin, DollarSign, Home, Image as ImageIcon,
+  ChevronRight, ChevronLeft,
+} from "lucide-react";
+import { useListingForm }  from "../hooks/useListingForm";
+import PhotoUploader       from "./PhotoUploader";
+import LocationCascade     from "@/modules/locations/components/LocationCascade";
+import Input               from "@/shared/components/ui/Input";
+import Select              from "@/shared/components/ui/Select";
+import Button              from "@/shared/components/ui/Button";
 import type { DraftPhoto } from "../types/listing.types";
 import {
   PROPERTY_TYPE_OPTIONS,
@@ -14,10 +19,10 @@ import {
 } from "../types/listing.types";
 
 const STEPS = [
-  { id: 1, label: "Details",  icon: Home      },
-  { id: 2, label: "Location", icon: MapPin    },
-  { id: 3, label: "Pricing",  icon: DollarSign },
-  { id: 4, label: "Photos",   icon: ImageIcon  },
+  { id: 1, label: "Details",  icon: Home        },
+  { id: 2, label: "Location", icon: MapPin      },
+  { id: 3, label: "Pricing",  icon: DollarSign  },
+  { id: 4, label: "Photos",   icon: ImageIcon   },
 ];
 
 interface ListingFormProps {
@@ -25,18 +30,36 @@ interface ListingFormProps {
 }
 
 export default function ListingForm({ editId }: ListingFormProps) {
+  const router = useRouter();
   const [step,   setStep]   = useState(1);
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
-  const [createdPropertyId, setCreatedPropertyId] = useState<string | null>(null);
-  const { values, errors, loading, submitError, setField, submit } = useListingForm(editId);
+  const [propertyIdForPhotos, setPropertyIdForPhotos] = useState<string | null>(() => editId ?? null);
+
+  const {
+    values, errors, loading, submitError,
+    createdId, setField, submit,
+  } = useListingForm(editId);
+
+  // The property ID to use for photo uploads
+  const propertyId = editId ?? propertyIdForPhotos ?? createdId;
 
   async function handleSubmit() {
-    await submit();
+    const id = await submit();
+    if (id) {
+      // After a successful create/update, always move the user to the Photos step.
+      // They can still skip from Step 4 (e.g. "Skip photos for now").
+      if (!editId) setPropertyIdForPhotos(id);
+      setStep(4);
+    }
+  }
+
+  function handleFinish() {
+    router.push("/my-listings");
   }
 
   const canGoNext = () => {
     if (step === 1) return values.title && values.description && values.listingType && values.propertyType;
-    if (step === 2) return values.address && values.province && values.city && values.suburb && values.postalCode;
+    if (step === 2) return values.address && values.provinceId && values.cityId && values.suburbId && values.postalCode;
     if (step === 3) return values.price;
     return true;
   };
@@ -114,7 +137,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
                 name="listingType"
                 placeholder="Select..."
                 value={values.listingType}
-                onChange={(e) => setField("listingType", e.target.value as typeof values.listingType)}
+                onChange={(e) => setField("listingType", e.target.value)}
                 options={[...LISTING_TYPE_OPTIONS]}
                 error={errors.listingType}
                 required
@@ -124,7 +147,7 @@ export default function ListingForm({ editId }: ListingFormProps) {
                 name="propertyType"
                 placeholder="Select..."
                 value={values.propertyType}
-                onChange={(e) => setField("propertyType", e.target.value as typeof values.propertyType)}
+                onChange={(e) => setField("propertyType", e.target.value)}
                 options={[...PROPERTY_TYPE_OPTIONS]}
                 error={errors.propertyType}
                 required
@@ -152,16 +175,31 @@ export default function ListingForm({ editId }: ListingFormProps) {
               required
             />
             <LocationCascade
-              province={values.province}
-              city={values.city}
-              suburb={values.suburb}
-              onProvince={(v) => setField("province", v)}
-              onCity={(v) => setField("city", v)}
-              onSuburb={(v) => setField("suburb", v)}
+              provinceId={values.provinceId}
+              cityId={values.cityId}
+              suburbId={values.suburbId}
+              onProvince={(id, name) => {
+                setField("provinceId",   id);
+                setField("provinceName", name);
+                setField("cityId",   "");
+                setField("cityName", "");
+                setField("suburbId",   "");
+                setField("suburbName", "");
+              }}
+              onCity={(id, name) => {
+                setField("cityId",   id);
+                setField("cityName", name);
+                setField("suburbId",   "");
+                setField("suburbName", "");
+              }}
+              onSuburb={(id, name) => {
+                setField("suburbId",   id);
+                setField("suburbName", name);
+              }}
               errors={{
-                province: errors.province,
-                city:     errors.city,
-                suburb:   errors.suburb,
+                province: errors.provinceId,
+                city:     errors.cityId,
+                suburb:   errors.suburbId,
               }}
             />
             <Input
@@ -173,27 +211,11 @@ export default function ListingForm({ editId }: ListingFormProps) {
               error={errors.postalCode}
               required
             />
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                label="Latitude"
-                name="latitude"
-                type="number"
-                placeholder="-26.2041"
-                value={values.latitude}
-                onChange={(e) => setField("latitude", e.target.value)}
-                error={errors.latitude}
-                hint="Decimal degrees e.g. -26.2041"
-              />
-              <Input
-                label="Longitude"
-                name="longitude"
-                type="number"
-                placeholder="28.0473"
-                value={values.longitude}
-                onChange={(e) => setField("longitude", e.target.value)}
-                error={errors.longitude}
-                hint="Decimal degrees e.g. 28.0473"
-              />
+            <div className="flex items-start gap-2 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2.5">
+              <MapPin size={14} className="text-blue-400 flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-blue-600">
+                Your property will be automatically placed on the map based on the address and suburb you enter.
+              </p>
             </div>
           </div>
         )}
@@ -235,21 +257,31 @@ export default function ListingForm({ editId }: ListingFormProps) {
                 </p>
               </div>
             )}
+
+            {/* Photos are handled after creation from My Listings (edit listing). */}
           </div>
         )}
 
         {/* Step 4 — Photos */}
         {step === 4 && (
           <div className="flex flex-col gap-4">
-            {createdPropertyId ? (
-              <PhotoUploader
-                propertyId={createdPropertyId}
-                photos={photos}
-                onChange={setPhotos}
-              />
+            {propertyId ? (
+              <>
+                <PhotoUploader
+                  propertyId={propertyId}
+                  photos={photos}
+                  onChange={setPhotos}
+                  maxPhotos={10}
+                />
+                <p className="text-xs text-gray-400 text-center">
+                  Photos are saved automatically. You can add more later from My Listings.
+                </p>
+              </>
             ) : (
-              <div className="text-center py-8 text-sm text-gray-400">
-                <p>Submit the listing first, then photos will upload automatically.</p>
+              <div className="text-center py-8">
+                <p className="text-sm text-gray-400">
+                  Create your listing first, then you can upload photos.
+                </p>
               </div>
             )}
           </div>
@@ -274,7 +306,8 @@ export default function ListingForm({ editId }: ListingFormProps) {
         >
           Back
         </Button>
-        {step < 4 ? (
+
+        {step < 3 && (
           <Button
             onClick={() => setStep((s) => s + 1)}
             disabled={!canGoNext()}
@@ -282,9 +315,17 @@ export default function ListingForm({ editId }: ListingFormProps) {
           >
             Next
           </Button>
-        ) : (
+        )}
+
+        {step === 3 && (
           <Button onClick={handleSubmit} loading={loading}>
             {editId ? "Save changes" : "Create listing"}
+          </Button>
+        )}
+
+        {step === 4 && (
+          <Button onClick={handleFinish}>
+            Finish & view listings
           </Button>
         )}
       </div>
