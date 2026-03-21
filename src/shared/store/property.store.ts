@@ -19,16 +19,23 @@ interface MapBounds {
   radius: number;
 }
 
+interface FlyToLatLng {
+  lat: number;
+  lng: number;
+}
+
 interface PropertyState {
   filters:      PropertyFilters;
   mapBounds:    MapBounds | null;
   useMapBounds: boolean;
   page:         number;
+  flyTo:        FlyToLatLng | null;
 
   setFilter:     <K extends keyof PropertyFilters>(key: K, value: PropertyFilters[K]) => void;
-  setMapBounds:  (bounds: MapBounds) => void;
+  setMapBounds:  (bounds: MapBounds | null) => void;
   setUseMapBounds:(v: boolean) => void;
   setPage:       (page: number) => void;
+  setFlyTo:      (pos: FlyToLatLng | null) => void;
   resetFilters:  () => void;
   toQueryParams: () => PropertyQueryParams;
 }
@@ -50,6 +57,7 @@ export const usePropertyStore = create<PropertyState>()((set, get) => ({
   mapBounds:    null,
   useMapBounds: false,
   page:         1,
+  flyTo:        null,
 
   setFilter: (key, value) =>
     set((s) => ({ filters: { ...s.filters, [key]: value }, page: 1 })),
@@ -59,6 +67,8 @@ export const usePropertyStore = create<PropertyState>()((set, get) => ({
   setUseMapBounds: (v) => set({ useMapBounds: v }),
 
   setPage: (page) => set({ page }),
+
+  setFlyTo: (pos) => set({ flyTo: pos }),
 
   resetFilters: () => set({ filters: DEFAULT_FILTERS, page: 1 }),
 

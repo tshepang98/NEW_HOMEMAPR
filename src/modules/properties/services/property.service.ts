@@ -31,8 +31,15 @@ export async function getProperties(params: PropertyQueryParams = {}): Promise<P
 }
 
 export async function searchProperties(params: PropertyQueryParams = {}): Promise<PropertiesResult> {
+  // Backend expects `q` for the search string (not `search`).
+  const qParams: Record<string, unknown> = { ...(params as Record<string, unknown>) };
+  if (typeof qParams.search === "string" && !("q" in qParams)) {
+    qParams.q = qParams.search;
+    delete qParams.search;
+  }
+
   return apiClient<PaginatedProperties | ApiError>(
-    `${API.properties.search}${buildQuery(params as Record<string, unknown>)}`,
+    `${API.properties.search}${buildQuery(qParams)}`,
     { method: "GET", auth: false }
   );
 }

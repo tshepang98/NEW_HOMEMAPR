@@ -18,6 +18,8 @@ function toRequestBody(values: ListingFormValues) {
     erfSize:      values.erfSize      ? Number(values.erfSize)      : undefined,
     address:      values.address.trim(),
     postalCode:   values.postalCode.trim(),
+    latitude:     values.latitude ?? undefined,
+    longitude:    values.longitude ?? undefined,
     // Send suburbId — backend resolves city/province from it
     // Also send names as fallback
     suburbId:     values.suburbId,

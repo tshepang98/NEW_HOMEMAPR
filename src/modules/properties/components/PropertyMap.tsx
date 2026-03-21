@@ -103,7 +103,9 @@ function spreadDuplicates(
     }
     arr.forEach((item, idx) => {
       const angle = (idx / arr.length) * Math.PI * 2;
-      const r = 0.0012; // ~130m visual spread
+      // Small deterministic spread so overlapping pills remain usable
+      // without visually drifting too far from the listing location.
+      const r = 0.00006; // ~6-7m-ish in degrees
       out.push({
         property: item.property,
         pos: {
@@ -119,12 +121,8 @@ function spreadDuplicates(
 /**
  * Single OverlayView implementation (avoid re-defining class per marker — breaks Maps internals).
  */
-let PricePillOverlayCtor: (new (
-  position: google.maps.LatLngLiteral,
-  label: string,
-  selected: boolean,
-  onPillClick: (e: MouseEvent) => void
-) => google.maps.OverlayView) | null = null;
+// Keep loose typing: Google Maps overlay class types are not stable across TS versions.
+let PricePillOverlayCtor: any = null;
 
 function ensurePricePillOverlayCtor() {
   if (PricePillOverlayCtor || typeof window === "undefined" || !window.google?.maps) return;
@@ -211,6 +209,7 @@ export default function PropertyMap({
   const setMapBounds = usePropertyStore((s) => s.setMapBounds);
   const setUseMapBounds = usePropertyStore((s) => s.setUseMapBounds);
   const useMapBounds = usePropertyStore((s) => s.useMapBounds);
+  const flyTo = usePropertyStore((s) => s.flyTo);
 
   const safeProperties = Array.isArray(properties) ? properties : [];
   const markerItems = useMemo(
@@ -267,14 +266,18 @@ export default function PropertyMap({
       return;
     }
 
-    const existing = document.querySelector<HTMLScriptElement>("script[data-gm]");
+    const existing = Array.from(document.querySelectorAll<HTMLScriptElement>("script"))
+      .find((s) => s.src.includes("maps.googleapis.com/maps/api/js"));
     if (existing) {
-      existing.addEventListener("load", () => setReady(true));
+      existing.addEventListener("load", () => setReady(true), { once: true });
+      // It might already be loaded.
+      if (window.google?.maps) setReady(true);
       return;
     }
 
     const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=marker`;
+    // Load both `marker` and `places` so header autocomplete can use Places.
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=marker,places`;
     script.async = true;
     script.defer = true;
     script.dataset.gm = "true";
@@ -380,6 +383,15 @@ export default function PropertyMap({
     mapInstance.current.fitBounds(bounds, 60);
   }, [listingKey, ready, fitCandidates]);
 
+  // Fly when user selects a place from autocomplete.
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (!map || !ready || !flyTo) return;
+    map.panTo(flyTo);
+    const z = map.getZoom?.() ?? DEFAULT_ZOOM;
+    if (z < 13) map.setZoom(13);
+  }, [flyTo, ready]);
+
   // Price pills — DB coords or approximate from suburb/city (Backend often has null lat/lng)
   useEffect(() => {
     if (!mapInstance.current || !ready) return;
@@ -388,9 +400,7 @@ export default function PropertyMap({
     overlays.current = [];
 
     const map = mapInstance.current;
-
     for (const { property: p, pos } of markerItems) {
-
       const selected = p.id === activePropertyId;
       const priceNum = parsePropertyPrice(p.price);
       const label = formatPriceForMapPill(priceNum);

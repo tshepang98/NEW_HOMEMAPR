@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   MapPin, DollarSign, Home, Image as ImageIcon,
   ChevronRight, ChevronLeft,
 } from "lucide-react";
 import { useListingForm }  from "../hooks/useListingForm";
+import { useGooglePlacesAddressAutocomplete } from "../hooks/useGooglePlacesAddressAutocomplete";
 import PhotoUploader       from "./PhotoUploader";
 import LocationCascade     from "@/modules/locations/components/LocationCascade";
 import Input               from "@/shared/components/ui/Input";
@@ -34,11 +35,55 @@ export default function ListingForm({ editId }: ListingFormProps) {
   const [step,   setStep]   = useState(1);
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
   const [propertyIdForPhotos, setPropertyIdForPhotos] = useState<string | null>(() => editId ?? null);
+  const placeInputRef = useRef<HTMLInputElement | null>(null);
 
   const {
     values, errors, loading, submitError,
     createdId, setField, submit,
   } = useListingForm(editId);
+
+  // Ensure Google Places suggestions sit above the wizard UI.
+  useEffect(() => {
+    const id = "hm-pac-style-listing";
+    if (typeof document === "undefined") return;
+    if (document.getElementById(id)) return;
+
+    const style = document.createElement("style");
+    style.id = id;
+    style.textContent = `
+      .pac-container {
+        z-index: 99999 !important;
+        background: rgba(255, 255, 255, 0.98) !important;
+        border: 1px solid rgba(209, 213, 219, 0.95) !important;
+        border-radius: 12px !important;
+        overflow: hidden !important;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.18) !important;
+        font-family: ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+      }
+      .pac-item-query,
+      .pac-item,
+      .pac-item span {
+        color: #111827 !important;
+      }
+      .pac-item:hover {
+        background: rgba(17,24,39,0.06) !important;
+      }
+      .pac-item-selected {
+        background: rgba(17,24,39,0.10) !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }, []);
+
+  useGooglePlacesAddressAutocomplete({
+    inputRef: placeInputRef,
+    enabled: step === 2,
+    onSelect: ({ formattedAddress, lat, lng }) => {
+      setField("address", formattedAddress as any);
+      setField("latitude", (lat ?? null) as any);
+      setField("longitude", (lng ?? null) as any);
+    },
+  });
 
   // The property ID to use for photo uploads
   const propertyId = editId ?? propertyIdForPhotos ?? createdId;
@@ -170,10 +215,19 @@ export default function ListingForm({ editId }: ListingFormProps) {
               name="address"
               placeholder="e.g. 12 Main Street"
               value={values.address}
-              onChange={(e) => setField("address", e.target.value)}
+              ref={placeInputRef}
+              onChange={(e) => {
+                setField("address", e.target.value);
+                // If the user edits manually, clear stale coords.
+                setField("latitude", null);
+                setField("longitude", null);
+              }}
               error={errors.address}
               required
             />
+            <p className="text-xs text-gray-500">
+              Tip: select an autocomplete suggestion to store exact map coordinates.
+            </p>
             <LocationCascade
               provinceId={values.provinceId}
               cityId={values.cityId}

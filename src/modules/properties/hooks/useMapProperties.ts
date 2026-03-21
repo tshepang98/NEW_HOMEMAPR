@@ -4,8 +4,22 @@ import { useDebounce } from "@/shared/hooks/useDebounce";
 import * as propertyService from "../services/property.service";
 import type { PropertySummary } from "../types/property.types";
 import { normalizeProperty } from "../utils/normalizePropertyMedia";
+import { getPropertyMapPosition } from "../utils/propertyMapPosition";
 
 const MAP_FETCH_LIMIT = 50; // backend max page size
+
+function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const lat1 = (a.lat * Math.PI) / 180;
+  const lat2 = (b.lat * Math.PI) / 180;
+
+  const s =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+}
 
 export function useMapProperties() {
   const [properties, setProperties] = useState<PropertySummary[]>([]);
@@ -19,6 +33,12 @@ export function useMapProperties() {
     setLoading(true);
     setError(null);
     try {
+      if (store.useMapBounds && !store.mapBounds) {
+        // Right after fly-to we don't have a stable radius/center yet.
+        setProperties([]);
+        return;
+      }
+
       const baseParams = { ...store.toQueryParams(), page: 1, limit: MAP_FETCH_LIMIT };
       const all: PropertySummary[] = [];
 
@@ -53,7 +73,22 @@ export function useMapProperties() {
       for (const item of all) {
         dedup.set(item.id, normalizeProperty(item));
       }
-      setProperties(Array.from(dedup.values()));
+      const normalized = Array.from(dedup.values());
+
+      // When map-bounds filtering is enabled, only show properties inside the current viewport.
+      if (store.useMapBounds && store.mapBounds) {
+        const center = { lat: store.mapBounds.lat, lng: store.mapBounds.lng };
+        const radiusKm = store.mapBounds.radius;
+        setProperties(
+          normalized.filter((p) => {
+            const pos = getPropertyMapPosition(p);
+            if (!pos) return false;
+            return haversineKm(center, pos) <= radiusKm;
+          })
+        );
+      } else {
+        setProperties(normalized);
+      }
     } catch {
       setError("Could not load map properties.");
     } finally {

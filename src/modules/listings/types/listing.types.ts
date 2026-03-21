@@ -31,6 +31,10 @@ export interface ListingFormValues {
   erfSize:      string;
   address:      string;
   postalCode:   string;
+  // Optional: provided when the user selects a place from Google Places.
+  // If null/undefined, the backend can fall back to resolving via address/suburb.
+  latitude:    number | null;
+  longitude:   number | null;
   // Location — stored as IDs (sent to API) + names (for display only)
   provinceId:   string;
   provinceName: string;

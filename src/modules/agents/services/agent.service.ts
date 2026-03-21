@@ -92,8 +92,13 @@ export async function uploadAgentAvatar(file: File): Promise<AgentUpdateResult> 
   }
 
   const presign = d.data;
+  const uploadUrl = presign.uploadUrl;
+  if (!uploadUrl) {
+    // Extra guard for TS + runtime safety (we already validated above).
+    throw new Error(d?.message ?? "Missing uploadUrl from presign response");
+  }
 
-  await fetch(presign.uploadUrl, {
+  await fetch(uploadUrl, {
     method: "PUT",
     headers: { "Content-Type": file.type },
     body: file,

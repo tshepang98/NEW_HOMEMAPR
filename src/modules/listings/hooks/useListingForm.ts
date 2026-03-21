@@ -19,6 +19,8 @@ const EMPTY_FORM: ListingFormValues = {
   erfSize:      "",
   address:      "",
   postalCode:   "",
+  latitude:     null,
+  longitude:    null,
   provinceId:   "",
   provinceName: "",
   cityId:       "",
@@ -50,9 +52,10 @@ export function useListingForm(editId?: string) {
   const router   = useRouter();
   const addToast = useUiStore((s) => s.addToast);
 
-  const [values,      setValues]      = useState<ListingFormValues>(
-    () => listingService.loadDraft() ?? EMPTY_FORM
-  );
+  const [values,      setValues]      = useState<ListingFormValues>(() => {
+    const loaded = listingService.loadDraft();
+    return loaded ? { ...EMPTY_FORM, ...loaded } : EMPTY_FORM;
+  });
   const [errors,      setErrors]      = useState<FieldErrors>({});
   const [loading,     setLoading]     = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);

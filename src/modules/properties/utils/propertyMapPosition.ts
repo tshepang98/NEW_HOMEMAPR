@@ -11,6 +11,7 @@ export function getPropertyLatLng(p: PropertySummary): LatLngLiteral | null {
     lng?: unknown;
     lon?: unknown;
     long?: unknown;
+    coordinates?: unknown;
     location?: {
       latitude?: unknown;
       longitude?: unknown;
@@ -18,17 +19,40 @@ export function getPropertyLatLng(p: PropertySummary): LatLngLiteral | null {
       lng?: unknown;
       lon?: unknown;
       long?: unknown;
+      coordinates?: unknown;
     };
   };
+
+  const coordsRaw =
+    (anyP as any).coordinates ??
+    (anyP.location as any)?.coordinates ??
+    (p.location as any)?.coordinates;
+
+  const coordsPair = Array.isArray(coordsRaw) && coordsRaw.length >= 2 ? coordsRaw : null;
+
+  const coordsLatLng = (() => {
+    if (!coordsPair) return null;
+    const a = Number(coordsPair[0]);
+    const b = Number(coordsPair[1]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+    const cand1 = { lat: b, lng: a }; // common [lng,lat]
+    const cand2 = { lat: a, lng: b }; // [lat,lng]
+    const cand1Ok = Math.abs(cand1.lat) <= 90 && Math.abs(cand1.lng) <= 180;
+    const cand2Ok = Math.abs(cand2.lat) <= 90 && Math.abs(cand2.lng) <= 180;
+    if (cand1Ok && !cand2Ok) return cand1;
+    if (cand2Ok && !cand1Ok) return cand2;
+    // If both are "plausible", prefer cand1.
+    if (cand1Ok) return cand1;
+    if (cand2Ok) return cand2;
+    return null;
+  })();
 
   const latRaw =
     p.latitude ??
     anyP.lat ??
     p.location?.latitude ??
     anyP.location?.lat ??
-    (Array.isArray((anyP.location as { coordinates?: unknown[] } | undefined)?.coordinates)
-      ? (anyP.location as { coordinates?: unknown[] }).coordinates?.[1]
-      : undefined);
+    (coordsLatLng ? coordsLatLng.lat : undefined);
   const lngRaw =
     p.longitude ??
     anyP.lng ??
@@ -38,9 +62,7 @@ export function getPropertyLatLng(p: PropertySummary): LatLngLiteral | null {
     anyP.location?.lng ??
     anyP.location?.lon ??
     anyP.location?.long ??
-    (Array.isArray((anyP.location as { coordinates?: unknown[] } | undefined)?.coordinates)
-      ? (anyP.location as { coordinates?: unknown[] }).coordinates?.[0]
-      : undefined);
+    (coordsLatLng ? coordsLatLng.lng : undefined);
   if (latRaw == null || lngRaw == null) return null;
   const lat = Number(latRaw);
   const lng = Number(lngRaw);
@@ -101,12 +123,11 @@ function stableOffsetForId(id: string): LatLngLiteral {
     h ^= id.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  const u = (h >>> 0) / 0xffffffff;
-  const h2 = Math.imul(h, 31) >>> 0;
-  const v = h2 / 0xffffffff;
-  const dLat = (u - 0.5) * 0.08;
-  const dLng = (v - 0.5) * 0.08;
-  return { lat: dLat, lng: dLng };
+  const u = (h >>> 0) / 0xffffffff; // [0,1)
+  const angle = u * Math.PI * 2;
+  // Keep this tiny so the pill stays "at" the listing location visually.
+  const dist = 0.00005; // ~5m-ish in degrees (small + deterministic)
+  return { lat: Math.sin(angle) * dist, lng: Math.cos(angle) * dist };
 }
 
 /**
