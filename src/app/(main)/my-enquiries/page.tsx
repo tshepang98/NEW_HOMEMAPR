@@ -8,6 +8,7 @@ import { useAuthStore } from "@/shared/store/auth.store";
 import Badge from "@/shared/components/ui/Badge";
 import EmptyState from "@/shared/components/feedback/EmptyState";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 interface Enquiry {
   id:         string;
@@ -28,6 +29,8 @@ const STATUS_VARIANT: Record<string, "info" | "warning" | "success" | "default">
 
 export default function MyEnquiriesPage() {
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
+  const role = useAuthStore((s) => s.user?.role);
+  const router = useRouter();
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [loading,   setLoading]   = useState(true);
   const [error,     setError]     = useState<string | null>(null);
@@ -53,9 +56,20 @@ export default function MyEnquiriesPage() {
   }, []);
 
   useEffect(() => {
-    if (isLoggedIn) fetchEnquiries();
-    else setLoading(false);
-  }, [isLoggedIn, fetchEnquiries]);
+    // Only end users (buyers) should access "My enquiries".
+    // Agents/admin manage enquiries from their dashboards.
+    if (!isLoggedIn) {
+      setLoading(false);
+      return;
+    }
+
+    if (role !== "USER") {
+      router.replace(role === "ADMIN" ? "/admin" : "/dashboard");
+      return;
+    }
+
+    fetchEnquiries();
+  }, [isLoggedIn, role, fetchEnquiries, router]);
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">

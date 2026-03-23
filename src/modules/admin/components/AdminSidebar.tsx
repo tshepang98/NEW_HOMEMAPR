@@ -37,7 +37,11 @@ export default function AdminSidebar() {
   return (
     <aside className="w-64 min-h-screen bg-gray-900 text-white flex flex-col">
       <div className="px-6 py-5 border-b border-gray-800">
-        <div className="flex items-center gap-2">
+        <Link
+          href="/"
+          className="flex items-center gap-2 hover:text-white transition-colors"
+          aria-label="Go to HomeMapr home page"
+        >
           <div className="w-7 h-7 rounded-md bg-white/10 flex items-center justify-center">
             <span className="text-white text-xs font-bold leading-none">H</span>
           </div>
@@ -45,6 +49,16 @@ export default function AdminSidebar() {
             <p className="text-xs text-gray-300 uppercase tracking-widest truncate">HomeMapr</p>
             <p className="text-sm font-bold text-white truncate">Admin Panel</p>
           </div>
+        </Link>
+
+        <div className="mt-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-200 hover:bg-gray-800 hover:text-white transition-colors"
+          >
+            <Home size={14} strokeWidth={1.75} />
+            Home
+          </Link>
         </div>
       </div>
 

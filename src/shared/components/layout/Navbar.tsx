@@ -62,8 +62,9 @@ export default function Navbar() {
   }, [pathname]);
 
   const initials   = user?.email ? user.email.slice(0, 2).toUpperCase() : "?";
-  const isAgent    = user?.role === "AGENT" || user?.role === "ADMIN";
+  const isAgent    = user?.role === "AGENT";
   const isUser     = user?.role === "USER";
+  const isAdmin    = user?.role === "ADMIN";
   const showPropertiesHeader = pathname === "/properties";
   const showMobileDropdown = dropdownOpen && isLoggedIn && !!user;
   const useMapBounds = usePropertyStore((s) => s.useMapBounds);
@@ -134,6 +135,17 @@ export default function Navbar() {
                           My Listings
                         </Link>
                       </>
+                    )}
+
+                    {isAdmin && (
+                      <Link
+                        href="/admin"
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                        onClick={() => setDropdownOpen(false)}
+                      >
+                        <LayoutDashboard size={14} className="text-gray-400" />
+                        Admin dashboard
+                      </Link>
                     )}
 
                     {isUser && (
@@ -302,6 +314,17 @@ export default function Navbar() {
                             My Listings
                           </Link>
                         </>
+                      )}
+
+                      {isAdmin && (
+                        <Link
+                          href="/admin"
+                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                          onClick={() => setDropdownOpen(false)}
+                        >
+                          <LayoutDashboard size={14} className="text-gray-400" />
+                          Admin dashboard
+                        </Link>
                       )}
 
                       {/* USER links */}
