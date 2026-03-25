@@ -31,7 +31,7 @@ function toRequestBody(values: ListingFormValues) {
 
 export async function createListing(values: ListingFormValues) {
   return apiClient<Record<string, unknown>>(
-    API.properties.create,
+    API.properties.create(),
     { method: "POST", body: JSON.stringify(toRequestBody(values)), auth: true }
   );
 }

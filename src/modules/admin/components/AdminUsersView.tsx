@@ -25,6 +25,9 @@ export default function AdminUsersView() {
         >
           <option value="USER">USER</option>
           <option value="AGENT">AGENT</option>
+          <option value="AGENCY">AGENCY</option>
+          <option value="OWNER">OWNER</option>
+          <option value="ADVERTISER">ADVERTISER</option>
           <option value="ADMIN">ADMIN</option>
         </select>
       )
@@ -89,6 +92,9 @@ export default function AdminUsersView() {
             options={[
               { value: "USER", label: "USER" },
               { value: "AGENT", label: "AGENT" },
+              { value: "AGENCY", label: "AGENCY" },
+              { value: "OWNER", label: "OWNER" },
+              { value: "ADVERTISER", label: "ADVERTISER" },
               { value: "ADMIN", label: "ADMIN" },
             ]}
             className="min-w-[190px]"

@@ -1,263 +1,172 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { Bed, Bath, Maximize2, MapPin, ChevronLeft, ChevronRight, Eye } from "lucide-react";
-import type { PropertySummary } from "../types/property.types";
-import Badge from "@/shared/components/ui/Badge";
+// src/modules/properties/components/PropertyCard.tsx
+// Rule: Component only — JSX, props, UI logic.
+
+import { useState }  from "react";
+import Link          from "next/link";
+import Image         from "next/image";
+import { Bed, Bath, Car, Maximize2, Heart, MapPin, CheckCircle, Star } from "lucide-react";
+import { formatPrice, formatPropertyType, formatListingType, formatSize } from "@/shared/utils/format";
 import { cn } from "@/shared/utils/cn";
-import { propertyImageUrls } from "../utils/normalizePropertyMedia";
+import type { PropertySummary } from "../types/property.types";
+export type Property = PropertySummary;
 
-interface PropertyCardProps {
-  property: PropertySummary;
+interface Props {
+  property:      Property;
+  isFavourited?: boolean;
+  onFavourite?:  (id: string) => void;
 }
 
-function formatPrice(price: number | string): string {
-  return new Intl.NumberFormat("en-ZA", {
-    style: "currency",
-    currency: "ZAR",
-    maximumFractionDigits: 0,
-  }).format(Number(price));
-}
-
-function formatType(type: string | undefined): string {
-  if (!type) return "";
-  return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function getLocation(p: PropertySummary): string {
-  if (p.suburb) {
-    const suburb = p.suburb.name ?? "";
-    const city = p.suburb.city?.name ?? "";
-    return [suburb, city].filter(Boolean).join(", ");
-  }
-  const suburb = p.location?.suburb ?? "";
-  const city = p.location?.city ?? "";
-  return [suburb, city].filter(Boolean).join(", ") || "—";
-}
-
-function CardImageCarousel({ p, urls }: { p: PropertySummary; urls: string[] }) {
-  const [slide, setSlide] = useState(0);
-  const n = urls.length;
-
-  useEffect(() => {
-    setSlide(0);
-  }, [p.id]);
-
-  const go = (delta: number, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setSlide((i) => (i + delta + n) % n);
-  };
-
+export function PropertyCardSkeleton() {
   return (
-    <div className="relative aspect-[4/3] bg-gray-100 overflow-hidden">
-      {urls.map((url, i) => (
-        <div
-          key={`${p.id}-${i}-${url.slice(-32)}`}
-          className={cn(
-            "absolute inset-0 transition-opacity duration-300",
-            i === slide ? "z-[2] opacity-100" : "z-0 opacity-0 pointer-events-none"
-          )}
-        >
-          <Image
-            src={url}
-            alt=""
-            fill
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          />
+    <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 animate-pulse">
+      <div className="aspect-[4/3] bg-gray-200" />
+      <div className="p-4 space-y-3">
+        <div className="h-5 bg-gray-200 rounded-lg w-2/3" />
+        <div className="h-4 bg-gray-200 rounded-lg w-1/2" />
+        <div className="flex gap-3">
+          <div className="h-4 bg-gray-200 rounded w-12" />
+          <div className="h-4 bg-gray-200 rounded w-12" />
+          <div className="h-4 bg-gray-200 rounded w-12" />
         </div>
-      ))}
-
-      <Link
-        href={`/properties/${p.id}`}
-        className="absolute inset-0 z-[6]"
-        aria-label={`View ${p.title}`}
-      />
-
-      <button
-        type="button"
-        aria-label="Previous photo"
-        className="absolute left-2 top-1/2 z-20 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-gray-800 shadow-md border border-gray-200/80 hover:bg-white transition-opacity opacity-90 hover:opacity-100"
-        onClick={(e) => go(-1, e)}
-      >
-        <ChevronLeft size={18} strokeWidth={2} />
-      </button>
-      <button
-        type="button"
-        aria-label="Next photo"
-        className="absolute right-2 top-1/2 z-20 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-gray-800 shadow-md border border-gray-200/80 hover:bg-white transition-opacity opacity-90 hover:opacity-100"
-        onClick={(e) => go(1, e)}
-      >
-        <ChevronRight size={18} strokeWidth={2} />
-      </button>
-
-      <div
-        className="absolute bottom-2 left-0 right-0 z-20 flex justify-center gap-1 pointer-events-none"
-        aria-hidden
-      >
-        {urls.map((_, i) => (
-          <span
-            key={i}
-            className={cn(
-              "h-1.5 rounded-full transition-all",
-              i === slide ? "w-4 bg-white shadow-sm" : "w-1.5 bg-white/60"
-            )}
-          />
-        ))}
+        <div className="h-px bg-gray-100" />
+        <div className="flex justify-between items-center">
+          <div className="h-6 bg-gray-200 rounded-lg w-24" />
+          <div className="h-4 bg-gray-200 rounded w-16" />
+        </div>
       </div>
     </div>
   );
 }
 
-export default function PropertyCard({ property: p }: PropertyCardProps) {
-  const urls = propertyImageUrls(p);
-  const location = getLocation(p);
-  const type = p.type ?? p.propertyType;
-  const size = p.size ?? p.floorSize ?? null;
-  const views = p.viewCount ?? 0;
+export default function PropertyCard({ property, isFavourited = false, onFavourite }: Props) {
+  const [imgError, setImgError] = useState(false);
+  const [favLocal, setFavLocal] = useState(isFavourited);
 
-  const badges = (
-    <>
-      <div className="absolute top-3 left-3 z-30 flex gap-1.5 pointer-events-none">
-        {p.listingType && (
-          <Badge variant={p.listingType === "FOR_SALE" ? "info" : "success"}>
-            {p.listingType === "FOR_SALE" ? "For Sale" : "To Let"}
-          </Badge>
-        )}
-      </div>
+  const coverUrl = !imgError && property.media?.[0]?.url ? property.media[0].url : null;
+  const location = [property.suburb?.name, property.suburb?.city?.name].filter(Boolean).join(", ");
+  const isFeatured = property.tier === "FEATURED";
 
-      {p.status !== "ACTIVE" && (
-        <div className="absolute inset-0 z-[25] bg-black/40 flex items-center justify-center pointer-events-none">
-          <Badge variant="warning">
-            {p.status.charAt(0) + p.status.slice(1).toLowerCase()}
-          </Badge>
-        </div>
-      )}
-    </>
-  );
-
-  if (urls.length > 1) {
-    return (
-      <article className="group bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md hover:border-gray-300 transition-all duration-200 overflow-hidden">
-        <div className="relative">
-          <CardImageCarousel p={p} urls={urls} />
-          {badges}
-        </div>
-        <Link
-          href={`/properties/${p.id}`}
-          className="block p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-900"
-        >
-          <p className="text-lg font-semibold text-gray-900 mb-0.5">{formatPrice(p.price)}</p>
-          <p className="text-sm text-gray-700 font-medium truncate mb-1">{p.title}</p>
-          <div className="flex items-center gap-1 text-xs text-gray-400 mb-3">
-            <MapPin size={11} strokeWidth={1.75} className="flex-shrink-0" />
-            <span className="truncate">{location}</span>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-gray-500 mb-3">
-            <span className="inline-flex items-center gap-1 text-gray-400">
-              <Eye size={12} strokeWidth={1.75} />
-              {views} {views === 1 ? "view" : "views"}
-            </span>
-          </div>
-          <div className="flex items-center gap-3 text-xs text-gray-500 pt-3 border-t border-gray-100 min-w-0">
-            <span className="text-gray-400 text-[11px] truncate min-w-0 flex-1">{formatType(type)}</span>
-            <div className="flex items-center gap-3 flex-shrink-0">
-              {p.bedrooms != null && (
-                <span className="flex items-center gap-1">
-                  <Bed size={12} strokeWidth={1.75} /> {p.bedrooms}
-                </span>
-              )}
-              {p.bathrooms != null && (
-                <span className="flex items-center gap-1">
-                  <Bath size={12} strokeWidth={1.75} /> {p.bathrooms}
-                </span>
-              )}
-              {size != null && (
-                <span className="flex items-center gap-1">
-                  <Maximize2 size={12} strokeWidth={1.75} /> {size}m²
-                </span>
-              )}
-            </div>
-          </div>
-        </Link>
-      </article>
-    );
+  function handleFavClick(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    setFavLocal((v) => !v);
+    onFavourite?.(property.id);
   }
-
-  const image = urls[0] ?? null;
 
   return (
     <Link
-      href={`/properties/${p.id}`}
-      className="group block bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md hover:border-gray-300 transition-all duration-200 overflow-hidden"
+      href={`/properties/${property.id}`}
+      className="group block bg-white rounded-2xl overflow-hidden border border-gray-100 hover:border-gray-200 hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200"
     >
+      {/* Image */}
       <div className="relative aspect-[4/3] bg-gray-100 overflow-hidden">
-        {image ? (
+        {coverUrl ? (
           <Image
-            src={image}
-            alt={p.title}
+            src={coverUrl}
+            alt={property.title}
             fill
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="object-cover group-hover:scale-[1.03] transition-transform duration-300"
+            onError={() => setImgError(true)}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gray-100">
-            <span className="text-gray-300 text-4xl">🏠</span>
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-100">
+            <Maximize2 size={24} className="text-gray-300 mb-1" strokeWidth={1.5} />
+            <p className="text-[11px] text-gray-400">No photo</p>
           </div>
         )}
 
-        <div className="absolute top-3 left-3 flex gap-1.5">
-          {p.listingType && (
-            <Badge variant={p.listingType === "FOR_SALE" ? "info" : "success"}>
-              {p.listingType === "FOR_SALE" ? "For Sale" : "To Let"}
-            </Badge>
+        {/* Top-left badges */}
+        <div className="absolute top-3 left-3 flex flex-col gap-1.5">
+          <span className={cn(
+            "inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold",
+            property.listingType === "TO_LET" ? "bg-blue-600 text-white" : "bg-[#1B4332] text-white",
+          )}>
+            {formatListingType(property.listingType) || "For Sale"}
+          </span>
+          {isFeatured && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#C9A96E] text-white">
+              <Star size={10} strokeWidth={2.5} />Featured
+            </span>
           )}
         </div>
 
-        {p.status !== "ACTIVE" && (
-          <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-            <Badge variant="warning">
-              {p.status.charAt(0) + p.status.slice(1).toLowerCase()}
-            </Badge>
+        {/* Heart */}
+        <button
+          onClick={handleFavClick}
+          aria-label={favLocal ? "Remove from saved" : "Save property"}
+          className={cn(
+            "absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center transition-all",
+            favLocal ? "bg-red-500 text-white" : "bg-white/90 backdrop-blur-sm text-gray-500 hover:text-red-500 hover:bg-white",
+          )}
+        >
+          <Heart size={15} strokeWidth={2} className={cn(favLocal && "fill-current")} />
+        </button>
+
+        {/* Image count */}
+        {property.media.length > 1 && (
+          <div className="absolute bottom-3 right-3 bg-black/50 backdrop-blur-sm text-white text-[11px] font-medium px-2 py-0.5 rounded-md">
+            +{property.media.length - 1}
           </div>
         )}
       </div>
 
+      {/* Content */}
       <div className="p-4">
-        <p className="text-lg font-semibold text-gray-900 mb-0.5">{formatPrice(p.price)}</p>
-        <p className="text-sm text-gray-700 font-medium truncate mb-1">{p.title}</p>
-        <div className="flex items-center gap-1 text-xs text-gray-400 mb-3">
-          <MapPin size={11} strokeWidth={1.75} className="flex-shrink-0" />
-          <span className="truncate">{location}</span>
+        <div className="flex items-start justify-between gap-2 mb-1.5">
+          <p className="text-[19px] font-bold text-gray-900 leading-tight">{formatPrice(property.price)}</p>
+          <span className="text-[11px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded-md font-medium flex-shrink-0 mt-0.5">
+            {formatPropertyType(property.type)}
+          </span>
         </div>
-          <div className="flex items-center gap-2 text-xs text-gray-500 mb-3">
-            <span className="inline-flex items-center gap-1 text-gray-400">
-              <Eye size={12} strokeWidth={1.75} />
-              {views} {views === 1 ? "view" : "views"}
-            </span>
+
+        <h3 className="text-[14px] font-semibold text-gray-800 leading-snug line-clamp-1 mb-1">{property.title}</h3>
+
+        {location && (
+          <div className="flex items-center gap-1 mb-3">
+            <MapPin size={12} className="text-gray-400 flex-shrink-0" strokeWidth={1.75} />
+            <p className="text-[12.5px] text-gray-500 truncate">{location}</p>
           </div>
-        <div className="flex items-center gap-3 text-xs text-gray-500 pt-3 border-t border-gray-100 min-w-0">
-          <span className="text-gray-400 text-[11px] truncate min-w-0 flex-1">{formatType(type)}</span>
-          <div className="flex items-center gap-3 flex-shrink-0">
-            {p.bedrooms != null && (
-              <span className="flex items-center gap-1">
-                <Bed size={12} strokeWidth={1.75} /> {p.bedrooms}
-              </span>
+        )}
+
+        {(property.bedrooms || property.bathrooms || property.parkingSpaces || property.size) ? (
+          <div className="flex items-center gap-3 mb-3 text-[12.5px] text-gray-600">
+            {property.bedrooms != null && property.bedrooms > 0 && (
+              <span className="flex items-center gap-1"><Bed size={13} strokeWidth={1.75} className="text-gray-400" />{property.bedrooms}</span>
             )}
-            {p.bathrooms != null && (
-              <span className="flex items-center gap-1">
-                <Bath size={12} strokeWidth={1.75} /> {p.bathrooms}
-              </span>
+            {property.bathrooms != null && property.bathrooms > 0 && (
+              <span className="flex items-center gap-1"><Bath size={13} strokeWidth={1.75} className="text-gray-400" />{property.bathrooms}</span>
             )}
-            {size != null && (
-              <span className="flex items-center gap-1">
-                <Maximize2 size={12} strokeWidth={1.75} /> {size}m²
-              </span>
+            {property.parkingSpaces != null && property.parkingSpaces > 0 && (
+              <span className="flex items-center gap-1"><Car size={13} strokeWidth={1.75} className="text-gray-400" />{property.parkingSpaces}</span>
+            )}
+            {property.size && (
+              <span className="flex items-center gap-1 ml-auto"><Maximize2 size={12} strokeWidth={1.75} className="text-gray-400" />{formatSize(property.size)}</span>
             )}
           </div>
+        ) : null}
+
+        <div className="h-px bg-gray-100 mb-3" />
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-6 h-6 rounded-full bg-[#1B4332]/10 flex-shrink-0 flex items-center justify-center overflow-hidden">
+              {property.agent?.avatarUrl ? (
+                <Image src={property.agent.avatarUrl} alt="" width={24} height={24} className="object-cover w-full h-full" />
+              ) : (
+                <span className="text-[9px] font-bold text-[#1B4332]">{property.agent?.firstName?.[0] ?? "A"}</span>
+              )}
+            </div>
+            <p className="text-[12px] text-gray-500 truncate">
+              {property.agent ? `${property.agent.firstName} ${property.agent.lastName}` : "Private Seller"}
+            </p>
+            {property.agent?.verified && <CheckCircle size={12} className="text-[#1B4332] flex-shrink-0" strokeWidth={2} />}
+          </div>
+          {property.viewCount > 0 && (
+            <p className="text-[11.5px] text-gray-400 flex-shrink-0">{property.viewCount.toLocaleString()} views</p>
+          )}
         </div>
       </div>
     </Link>

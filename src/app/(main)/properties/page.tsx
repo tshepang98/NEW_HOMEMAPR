@@ -1,136 +1,140 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Map, Grid3x3 } from "lucide-react";
-import PropertyGrid      from "@/modules/properties/components/PropertyGrid";
-import PropertyMap       from "@/modules/properties/components/PropertyMap";
-import { useProperties } from "@/modules/properties/hooks/useProperties";
-import { useMapProperties } from "@/modules/properties/hooks/useMapProperties";
-import { cn }            from "@/shared/utils/cn";
+// src/app/(main)/properties/page.tsx
+// ─────────────────────────────────────────────────────────────────────────────
+// Rule: Page = thin. Uses hooks for data, components for UI.
+// ─────────────────────────────────────────────────────────────────────────────
 
-type View = "map" | "grid";
+import { useEffect }          from "react";
+import { useSearchParams }    from "next/navigation";
+import { ChevronLeft, ChevronRight, AlertCircle } from "lucide-react";
+import { useProperties }      from "@/modules/properties/hooks/useProperties";
+import { useFavourites }      from "@/modules/favourites/hooks/useFavourites";
+import PropertyCard, { PropertyCardSkeleton } from "@/modules/properties/components/PropertyCard";
+import FilterBar              from "@/modules/properties/components/FilterBar";
+import { usePropertyStore }   from "@/shared/store/property.store";
+import { cn }                 from "@/shared/utils/cn";
+type ListingType = "FOR_SALE" | "TO_LET" | "";
+type PropertyType = "HOUSE" | "APARTMENT" | "TOWNHOUSE" | "VACANT_LAND" | "FARM" | "COMMERCIAL" | "";
 
 export default function PropertiesPage() {
-  const router = useRouter();
-  const [view, setView] = useState<View>("map");   // map first
+  const searchParams = useSearchParams();
+  const store        = usePropertyStore();
 
-  const {
-    properties, loading, error,
-    total, totalPages, page, setPage,
-  } = useProperties();
-  const { properties: mapProperties } = useMapProperties();
+  // Sync URL params → store on mount
+  useEffect(() => {
+    const lt = searchParams.get("listingType") as ListingType | null;
+    const pt = searchParams.get("type")        as PropertyType | null;
+    const q  = searchParams.get("q");
+    if (lt) store.setFilter("listingType", lt);
+    if (pt) store.setFilter("propertyType", pt);
+    if (q)  store.setFilter("search", q);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const { properties, loading, error, total, totalPages, page, setPage } = useProperties();
+  const { isFavourited, toggle } = useFavourites();
+
+  const skeletons = Array.from({ length: 12 });
 
   return (
-    <div className="flex flex-col h-full min-h-0">
-      <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Map */}
-        <div
-          className={cn(
-            "relative min-h-0 flex-1",
-            view === "grid" ? "hidden md:block" : "block"
-          )}
-        >
-          <PropertyMap
-            properties={mapProperties}
-            onMarkerClick={(id) => router.push(`/properties/${id}`)}
-            chrome={false}
-            className="rounded-none border-0"
-          />
+    <div className="min-h-screen bg-gray-50" style={{ fontFamily: "'DM Sans', system-ui, sans-serif" }}>
+      <FilterBar total={total} />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+
+        {/* Error state */}
+        {error && (
+          <div className="flex items-center gap-3 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-6 text-[14px]">
+            <AlertCircle size={16} strokeWidth={1.75} />
+            {error}
+          </div>
+        )}
+
+        {/* Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {loading
+            ? skeletons.map((_, i) => <PropertyCardSkeleton key={i} />)
+            : properties.map((p) => (
+                <PropertyCard
+                  key={p.id}
+                  property={p}
+                  isFavourited={isFavourited(p.id)}
+                  onFavourite={toggle}
+                />
+              ))
+          }
         </div>
 
-        {/* Mobile bottom toggle bar (PWA style) */}
-        <div className="md:hidden">
-          <div className="fixed inset-x-0 bottom-0 z-[2200] border-t border-gray-800 bg-gray-900/98 backdrop-blur">
-            <div
-              className="px-4 py-3"
-              style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
+        {/* Empty state */}
+        {!loading && !error && properties.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-gray-200 flex items-center justify-center mb-4">
+              <span className="text-2xl">🏠</span>
+            </div>
+            <p className="text-[16px] font-semibold text-gray-700 mb-1">No properties found</p>
+            <p className="text-[14px] text-gray-400 max-w-xs">
+              Try adjusting your filters or searching a different area.
+            </p>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!loading && totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2 mt-10">
+            <button
+              onClick={() => setPage(page - 1)}
+              disabled={page === 1}
+              className={cn(
+                "w-9 h-9 flex items-center justify-center rounded-xl border text-[13px] transition-all",
+                page === 1
+                  ? "border-gray-200 text-gray-300 cursor-not-allowed"
+                  : "border-gray-200 text-gray-600 hover:border-[#1B4332] hover:text-[#1B4332]",
+              )}
             >
-              <div className="mx-auto w-full max-w-md">
-                <div className="flex items-center justify-center">
-                  <div className="flex items-center overflow-hidden rounded-xl border border-gray-700 bg-white/5">
-                    <button
-                      type="button"
-                      onClick={() => setView("map")}
-                      className={cn(
-                        "flex items-center gap-2 px-5 py-2 text-sm font-semibold transition-colors",
-                        view === "map"
-                          ? "bg-white/10 text-white"
-                          : "text-gray-200 hover:bg-white/10 hover:text-white"
-                      )}
-                    >
-                      <Map size={16} strokeWidth={1.75} />
-                      Map
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setView("grid")}
-                      className={cn(
-                        "flex items-center gap-2 px-5 py-2 text-sm font-semibold transition-colors",
-                        view === "grid"
-                          ? "bg-white/10 text-white"
-                          : "text-gray-200 hover:bg-white/10 hover:text-white"
-                      )}
-                    >
-                      <Grid3x3 size={16} strokeWidth={1.75} />
-                      List
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+              <ChevronLeft size={16} strokeWidth={2} />
+            </button>
 
-        {/* Results list (right) */}
-        <aside className="hidden md:flex md:flex-col md:min-h-0 w-[420px] lg:w-[480px] xl:w-[520px] flex-shrink-0 border-l border-gray-200 bg-white">
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-            <PropertyGrid
-              properties={properties}
-              loading={loading}
-              error={error}
-              total={total}
-              totalPages={totalPages}
-              page={page}
-              onPageChange={setPage}
-              layout="sidebar"
-            />
-          </div>
-        </aside>
-
-        {/* Mobile list view */}
-        {view === "grid" && (
-          <div className="md:hidden fixed left-0 right-0 bottom-0 z-[2100] bg-white shadow-2xl border-t">
-            <div style={{ height: "calc(100vh - var(--hm-header-h, 128px))" }} className="flex flex-col">
-              <div className="shrink-0 px-4 py-3 border-b flex items-center justify-between gap-3">
-                <div className="text-sm font-extrabold text-gray-900">
-                  {total} {total === 1 ? "result" : "results"}
-                </div>
+            {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
+              // Smart page number range
+              let p: number;
+              if (totalPages <= 7) {
+                p = i + 1;
+              } else if (page <= 4) {
+                p = i + 1;
+              } else if (page >= totalPages - 3) {
+                p = totalPages - 6 + i;
+              } else {
+                p = page - 3 + i;
+              }
+              return (
                 <button
-                  type="button"
-                  onClick={() => setView("map")}
-                  className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
+                  key={p}
+                  onClick={() => setPage(p)}
+                  className={cn(
+                    "w-9 h-9 flex items-center justify-center rounded-xl border text-[13px] font-medium transition-all",
+                    p === page
+                      ? "bg-[#1B4332] text-white border-[#1B4332]"
+                      : "border-gray-200 text-gray-600 hover:border-[#1B4332] hover:text-[#1B4332]",
+                  )}
                 >
-                  Close
+                  {p}
                 </button>
-              </div>
-              <div
-                className="min-h-0 flex-1 overflow-y-auto"
-                style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 88px)" }}
-              >
-                <div className="p-4 sm:p-6">
-                  <PropertyGrid
-                    properties={properties}
-                    loading={loading}
-                    error={error}
-                    total={total}
-                    totalPages={totalPages}
-                    page={page}
-                    onPageChange={setPage}
-                  />
-                </div>
-              </div>
-            </div>
+              );
+            })}
+
+            <button
+              onClick={() => setPage(page + 1)}
+              disabled={page === totalPages}
+              className={cn(
+                "w-9 h-9 flex items-center justify-center rounded-xl border text-[13px] transition-all",
+                page === totalPages
+                  ? "border-gray-200 text-gray-300 cursor-not-allowed"
+                  : "border-gray-200 text-gray-600 hover:border-[#1B4332] hover:text-[#1B4332]",
+              )}
+            >
+              <ChevronRight size={16} strokeWidth={2} />
+            </button>
           </div>
         )}
       </div>

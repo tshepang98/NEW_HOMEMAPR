@@ -1,24 +1,10 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
 import { MessageSquare, Loader2 } from "lucide-react";
-import { apiClient } from "@/shared/services/api.client";
-import { API }       from "@/config/api.config";
-import { useAuthStore } from "@/shared/store/auth.store";
 import Badge from "@/shared/components/ui/Badge";
 import EmptyState from "@/shared/components/feedback/EmptyState";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-
-interface Enquiry {
-  id:         string;
-  name:       string;
-  email:      string;
-  message:    string;
-  status:     "NEW" | "CONTACTED" | "QUALIFIED" | "CLOSED";
-  createdAt:  string;
-  property?:  { id: string; title: string; address?: string };
-}
+import { useMyEnquiries } from "@/modules/leads/hooks/useMyEnquiries";
 
 const STATUS_VARIANT: Record<string, "info" | "warning" | "success" | "default"> = {
   NEW:       "info",
@@ -28,48 +14,7 @@ const STATUS_VARIANT: Record<string, "info" | "warning" | "success" | "default">
 };
 
 export default function MyEnquiriesPage() {
-  const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
-  const role = useAuthStore((s) => s.user?.role);
-  const router = useRouter();
-  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
-  const [loading,   setLoading]   = useState(true);
-  const [error,     setError]     = useState<string | null>(null);
-
-  const fetchEnquiries = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data } = await apiClient(
-        `${API.leads.my}?page=1&limit=50`,
-        { method: "GET", auth: true }
-      );
-      const d = data as unknown as Record<string, unknown>;
-      if (d?.success === true) {
-        setEnquiries(Array.isArray(d.data) ? (d.data as Enquiry[]) : []);
-      } else {
-        setError("Could not load your enquiries.");
-      }
-    } catch {
-      setError("Could not load your enquiries.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    // Only end users (buyers) should access "My enquiries".
-    // Agents/admin manage enquiries from their dashboards.
-    if (!isLoggedIn) {
-      setLoading(false);
-      return;
-    }
-
-    if (role !== "USER") {
-      router.replace(role === "ADMIN" ? "/admin" : "/dashboard");
-      return;
-    }
-
-    fetchEnquiries();
-  }, [isLoggedIn, role, fetchEnquiries, router]);
+  const { enquiries, loading, error } = useMyEnquiries();
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">

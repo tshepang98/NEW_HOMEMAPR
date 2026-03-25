@@ -32,7 +32,7 @@ export interface MediaRecord {
 }
 
 export function presignUpload(body: PresignRequest) {
-  return apiClient(API.media.presign, {
+  return apiClient(API.media.presign(), {
     method: "POST",
     body:   JSON.stringify(body),
     auth:   true,
@@ -49,7 +49,7 @@ export async function uploadToS3(uploadUrl: string, file: File): Promise<void> {
 }
 
 export function confirmMedia(body: ConfirmMediaRequest) {
-  return apiClient(API.media.save, {
+  return apiClient(API.media.save(), {
     method: "POST",
     body:   JSON.stringify(body),
     auth:   true,

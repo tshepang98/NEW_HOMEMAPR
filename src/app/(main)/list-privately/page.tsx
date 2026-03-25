@@ -5,6 +5,8 @@ import PlanSelector from "@/modules/listings/components/PlanSelector";
 import Button from "@/shared/components/ui/Button";
 import Link from "next/link";
 import { Home, ArrowRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 // ─── Guest CTA (not logged in) ────────────────────────────────────────────────
 function GuestCTA() {
@@ -24,6 +26,9 @@ function GuestCTA() {
         <a href="/register?next=/list-privately">
           <Button rightIcon={<ArrowRight size={14} />}>Create free account</Button>
         </a>
+        <a href="/register?next=/agents-zone">
+          <Button variant="secondary">Become an agent</Button>
+        </a>
         <a href="/login?next=/list-privately">
           <Button variant="secondary">Sign in</Button>
         </a>
@@ -37,10 +42,19 @@ export default function ListPrivatelyPage() {
   const user = useAuthStore((s) => s.user);
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
   const _hydrated = useAuthStore((s) => s._hydrated);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!_hydrated || !isLoggedIn) return;
+    if (user?.role === "OWNER" || user?.role === "USER") router.replace("/sell/register");
+    if (user?.role === "AGENT") router.replace("/dashboard/new-listing");
+  }, [_hydrated, isLoggedIn, user?.role, router]);
 
   if (!_hydrated) return null;
 
   if (!isLoggedIn) return <GuestCTA />;
+
+  if (user?.role === "OWNER" || user?.role === "USER") return null;
 
   // Admins should not create listings.
   if (user?.role === "ADMIN") {
@@ -67,11 +81,9 @@ export default function ListPrivatelyPage() {
     );
   }
 
-  // AGENT → upgrade plan / subscriptions flow
-  if (user?.role === "AGENT") {
-    return <PlanSelector intent="subscribe" />;
-  }
+  // If someone arrives here as an agent, we redirect in the effect above.
+  // For any other role we keep the old plan selector behaviour.
+  if (user?.role === "AGENT") return null;
 
-  // USER → plans first, then application at /list-privately/apply
   return <PlanSelector intent="list_privately_onboarding" />;
 }

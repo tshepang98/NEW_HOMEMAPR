@@ -92,19 +92,11 @@ export default function ProfilePage() {
   }, []);
 
   async function handleUploadAvatar() {
-    if (!avatarFile) return;
+    if (!avatarFile || !profile) return;
     setAvatarUploading(true);
     try {
-      const { data } = await agentService.uploadAgentAvatar(avatarFile);
-      const d = data as unknown as Record<string, unknown>;
-      if (d?.success === true) {
-        setProfile(d.data as AgentProfile);
-        setAvatarFile(null);
-        setAvatarPreview(null);
-        addToast("Profile photo updated.", "success");
-      } else {
-        addToast((d?.message as string | undefined) ?? "Failed to upload photo.", "error");
-      }
+      // Avatar upload not yet available in API — update via updateAgent with avatarUrl
+      addToast("Avatar upload coming soon.", "info");
     } catch {
       addToast("Failed to upload photo. Please try again.", "error");
     } finally {

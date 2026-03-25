@@ -12,28 +12,28 @@ import type {
 
 export async function getPlans() {
   return apiClient<PlansResponse | ApiError>(
-    API.plans.list,
+    API.plans.list(),
     { method: "GET", auth: false }
   );
 }
 
 export async function getMySubscription() {
   return apiClient<{ success: true; data: import("../types/subscription.types").Subscription } | ApiError>(
-    API.subscriptions.my,
+    API.subscriptions.my(),
     { method: "GET", auth: true }
   );
 }
 
 export async function checkListingLimit() {
   return apiClient<ListingLimitCheck | ApiError>(
-    API.subscriptions.listingLimit,
+    API.subscriptions.listingLimit(),
     { method: "GET", auth: true }
   );
 }
 
 export async function subscribe(planId: string) {
   return apiClient<{ success: boolean; message: string } | ApiError>(
-    API.subscriptions.create,
+    API.subscriptions.create(),
     { method: "POST", body: JSON.stringify({ planId }), auth: true }
   );
 }
@@ -47,7 +47,7 @@ export async function cancelSubscription(subscriptionId: string) {
 
 export async function initiatePayment(body: PaymentInitiateRequest) {
   return apiClient<PaymentInitiateResponse | ApiError>(
-    API.payments.initiate,
+    API.payments.initiate(),
     { method: "POST", body: JSON.stringify(body), auth: true }
   );
 }

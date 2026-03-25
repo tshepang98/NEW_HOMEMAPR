@@ -34,7 +34,7 @@ export default function AccountPage() {
     }
     setSavingPw(true);
     try {
-      const { data } = await apiClient(API.users.password, {
+      const { data } = await apiClient(API.users.password(), {
         method: "PATCH",
         body:   JSON.stringify({ currentPassword, newPassword }),
         auth:   true,

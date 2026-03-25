@@ -8,9 +8,17 @@ import type {
 
 type LeadsResult  = { data: LeadsResponse | ApiError };
 type MutateResult = { data: { success: boolean } | ApiError };
+type MyEnquiriesResult = { data: { success?: boolean; data?: unknown; message?: string } };
 
 export async function getLeads(page = 1, limit = 20): Promise<LeadsResult> {
   return apiClient<LeadsResponse | ApiError>(
+    `${API.leads.my}?page=${page}&limit=${limit}`,
+    { method: "GET", auth: true }
+  );
+}
+
+export async function getMyEnquiries(page = 1, limit = 50): Promise<MyEnquiriesResult> {
+  return apiClient<{ success?: boolean; data?: unknown; message?: string }>(
     `${API.leads.my}?page=${page}&limit=${limit}`,
     { method: "GET", auth: true }
   );
@@ -42,7 +50,7 @@ export async function createLead(body: {
   source?:    string;
 }) {
   return apiClient<{ success: boolean; message: string } | ApiError>(
-    API.leads.create,
+    API.leads.create(),
     {
       method: "POST",
       body:   JSON.stringify({

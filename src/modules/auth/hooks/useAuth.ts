@@ -77,7 +77,7 @@ export function useAuth() {
 
       const payload = decodeJwt(accessTok);
       const userObj = inner.user as Record<string, unknown> | undefined;
-      const role    = (userObj?.role ?? payload.role) as "USER" | "AGENT" | "ADMIN";
+      const role    = (userObj?.role ?? payload.role) as "USER" | "AGENT" | "AGENCY" | "OWNER" | "ADVERTISER" | "ADMIN";
       const agentId = role === "AGENT"
         ? await resolveAgentId((userObj?.agentId ?? payload.agentId) as string | undefined)
         : (userObj?.agentId ?? payload.agentId) as string | undefined;
@@ -97,6 +97,9 @@ export function useAuth() {
 
       const destination =
         role === "ADMIN" ? "/admin" :
+        role === "ADVERTISER" ? "/advertise" :
+        role === "AGENCY" ? "/dashboard" :
+        role === "OWNER" ? "/sell/dashboard" :
         role === "AGENT" ? redirectTo :
         redirectTo === "/dashboard" ? "/" : redirectTo;
 
@@ -136,7 +139,7 @@ export function useAuth() {
 
       const payload = decodeJwt(accessTok);
       const userObj = inner.user as Record<string, unknown> | undefined;
-      const role    = (userObj?.role ?? payload.role) as "USER" | "AGENT" | "ADMIN";
+      const role    = (userObj?.role ?? payload.role) as "USER" | "AGENT" | "AGENCY" | "OWNER" | "ADVERTISER" | "ADMIN";
       const agentId = role === "AGENT"
         ? await resolveAgentId((userObj?.agentId ?? payload.agentId) as string | undefined)
         : (userObj?.agentId ?? payload.agentId) as string | undefined;
@@ -156,6 +159,9 @@ export function useAuth() {
 
       const destination =
         role === "ADMIN" ? "/admin" :
+        role === "ADVERTISER" ? "/advertise" :
+        role === "AGENCY" ? "/dashboard" :
+        role === "OWNER" ? "/sell/dashboard" :
         // Agents should land on the public home page after login
         role === "AGENT" ? "/" :
         redirectTo === "/dashboard" ? "/" : redirectTo;
@@ -195,16 +201,24 @@ export function useAuth() {
 
       if (refreshToken) {
         const { data } = await authService.refresh(refreshToken);
-        const d = data as unknown as { accessToken?: string; refreshToken?: string };
+        // Backend refresh response shape:
+        // { success: true, message: "...", data: { accessToken, refreshToken } }
+        const d = data as unknown as {
+          success?: boolean;
+          data?: { accessToken?: string; refreshToken?: string };
+        };
 
-        if (d?.accessToken) {
-          newAccessToken  = d.accessToken;
-          newRefreshToken = d.refreshToken ?? refreshToken;
+        const refreshedAccess  = d?.data?.accessToken;
+        const refreshedRefresh = d?.data?.refreshToken;
+
+        if (refreshedAccess) {
+          newAccessToken  = refreshedAccess;
+          newRefreshToken = refreshedRefresh ?? refreshToken;
         }
       }
 
       const payload = decodeJwt(newAccessToken);
-      const role    = payload.role as "USER" | "AGENT" | "ADMIN";
+      const role    = payload.role as "USER" | "AGENT" | "AGENCY" | "OWNER" | "ADVERTISER" | "ADMIN";
 
       // If the JWT can't be decoded (or is missing critical fields), keep the existing session.
       if (!payload?.sub || !payload?.email || !role) return;

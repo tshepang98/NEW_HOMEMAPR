@@ -59,9 +59,23 @@ type PlanSelectorProps = {
    * `list_privately_onboarding` — save chosen plan, continue to application (no charge yet).
    */
   intent?: PlanSelectorIntent;
+  /**
+   * Where to send the user after picking a plan for `list_privately_onboarding`.
+   * Defaults to the legacy route.
+   */
+  applyPath?: string;
+  /**
+   * Where to send the user after login when they pick a plan but are not logged in yet.
+   * Defaults to the legacy route.
+   */
+  loginNext?: string;
 };
 
-export default function PlanSelector({ intent = "subscribe" }: PlanSelectorProps) {
+export default function PlanSelector({
+  intent = "subscribe",
+  applyPath = "/list-privately/apply",
+  loginNext = "/list-privately",
+}: PlanSelectorProps) {
   const router     = useRouter();
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
 
@@ -115,7 +129,7 @@ export default function PlanSelector({ intent = "subscribe" }: PlanSelectorProps
 
   async function handleSelect(plan: Plan) {
     if (!isLoggedIn) {
-      router.push("/login?next=/list-privately");
+      router.push(`/login?next=${encodeURIComponent(loginNext)}`);
       return;
     }
 
@@ -128,7 +142,7 @@ export default function PlanSelector({ intent = "subscribe" }: PlanSelectorProps
       } catch {
         /* storage blocked — still allow application step */
       }
-      router.push("/list-privately/apply");
+      router.push(applyPath);
       return;
     }
 

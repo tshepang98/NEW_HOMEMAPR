@@ -1,6 +1,6 @@
 // src/modules/auth/types/auth.types.ts
 
-export type UserRole = "USER" | "AGENT" | "ADMIN";
+export type UserRole = "USER" | "AGENT" | "AGENCY" | "OWNER" | "ADVERTISER" | "ADMIN";
 
 export interface RegisterRequest {
   email:            string;

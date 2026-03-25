@@ -60,7 +60,7 @@ export async function getMyListings(params: PropertyQueryParams = {}): Promise<P
 
 export async function createProperty(body: CreatePropertyRequest): Promise<SinglePropResult> {
   return apiClient<SingleProperty | ApiError>(
-    API.properties.create,
+    API.properties.create(),
     { method: "POST", body: JSON.stringify(body), auth: true }
   );
 }

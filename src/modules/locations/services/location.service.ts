@@ -1,11 +1,15 @@
 // src/modules/locations/services/location.service.ts
+// Rule: ONLY API calls. No state, no business logic.
+// Location cascade: countries → provinces → cities → suburbs
 
 import { apiClient } from "@/shared/services/api.client";
-import { API } from "@/config/api.config";
+import { API }       from "@/config/api.config";
 
 export interface LocationItem {
-  id:   string;
-  name: string;
+  id:        string;
+  name:      string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface LocationsResponse {
@@ -19,36 +23,33 @@ export interface ApiError {
 }
 
 export async function getCountries() {
-  return apiClient<{ success: true; data: LocationItem[] } | ApiError>(
-    API.locations.countries,
-    { method: "GET", auth: false }
+  return apiClient<LocationsResponse | ApiError>(
+    API.locations.countries(), { method: "GET", auth: false }
   );
 }
 
-export async function getProvinces() {
-  // Backend requires `countryId`. Since the UI doesn't select a country, we default to:
-  // - "South Africa" if present
-  // - otherwise, the first available country.
-  const { data } = await getCountries();
-  const countries = Array.isArray((data as any)?.data)
-    ? (data as any).data as Array<{ id: string; name: string; code?: string }>
-    : [];
-  const selected =
-    countries.find((c) => c.code === "ZA") ??
-    countries.find((c) => c.name?.toLowerCase() === "south africa") ??
-    countries[0];
-
-  if (!selected?.id) {
-    return {
-      data: {
-        success: false,
-        message: "No countries found. Cannot load provinces.",
-      } as ApiError,
-    };
+// Provinces — defaults to South Africa (ZA) if no countryId provided
+export async function getProvinces(countryId?: string) {
+  if (countryId) {
+    return apiClient<LocationsResponse | ApiError>(
+      `${API.locations.provinces()}?countryId=${countryId}`,
+      { method: "GET", auth: false }
+    );
   }
+  // Auto-detect South Africa
+  const { data } = await getCountries();
+  const countries = Array.isArray((data as unknown as Record<string, unknown>)?.data)
+    ? ((data as unknown as Record<string, unknown>).data as LocationItem[])
+    : [];
+  const za = countries.find((c: LocationItem & { code?: string }) => (c as LocationItem & { code?: string }).code === "ZA")
+          ?? countries.find((c) => c.name?.toLowerCase() === "south africa")
+          ?? countries[0];
 
+  if (!za?.id) {
+    return { data: { success: false, message: "No country found" } as ApiError };
+  }
   return apiClient<LocationsResponse | ApiError>(
-    API.locations.provincesByCountry(selected.id),
+    `${API.locations.provinces()}?countryId=${za.id}`,
     { method: "GET", auth: false }
   );
 }
@@ -56,15 +57,15 @@ export async function getProvinces() {
 export async function getCities(provinceId?: string) {
   if (!provinceId) return { data: { success: false, message: "provinceId is required" } as ApiError };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.citiesByProvince(provinceId)}?page=1&limit=100`,
+    `${API.locations.cities()}?provinceId=${provinceId}&page=1&limit=100`,
     { method: "GET", auth: false }
   );
 }
 
-export async function getSuburbs(cityId?: string) {
+export async function getSuburbs(cityId?: string, limit = 200) {
   if (!cityId) return { data: { success: false, message: "cityId is required" } as ApiError };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.suburbsByCity(cityId)}?page=1&limit=100`,
+    `${API.locations.suburbs()}?cityId=${cityId}&page=1&limit=${limit}`,
     { method: "GET", auth: false }
   );
 }
@@ -72,7 +73,7 @@ export async function getSuburbs(cityId?: string) {
 export async function searchSuburbs(q: string) {
   if (q.length < 2) return { data: { success: true as const, data: [] } };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.suburbSearch}?q=${encodeURIComponent(q)}&page=1&limit=20`,
+    `${API.locations.search()}?q=${encodeURIComponent(q)}&type=suburb&page=1&limit=20`,
     { method: "GET", auth: false }
   );
 }
@@ -80,7 +81,7 @@ export async function searchSuburbs(q: string) {
 export async function searchCities(q: string) {
   if (q.length < 2) return { data: { success: true as const, data: [] } };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.citySearch}?q=${encodeURIComponent(q)}&page=1&limit=20`,
+    `${API.locations.search()}?q=${encodeURIComponent(q)}&type=city&page=1&limit=20`,
     { method: "GET", auth: false }
   );
 }

@@ -49,7 +49,7 @@ async function refreshAccessToken(): Promise<string | null> {
   if (!refreshToken) return null;
 
   try {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://lns-alb-572722973.af-south-1.elb.amazonaws.com";
     const res = await fetch(`${apiBase}/api/v1/auth/refresh`, {
       method:  "POST",
       headers: { "Content-Type": "application/json" },

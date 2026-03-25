@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
-export type UserRole = "USER" | "AGENT" | "ADMIN";
+export type UserRole = "USER" | "AGENT" | "AGENCY" | "OWNER" | "ADVERTISER" | "ADMIN";
 
 export interface AuthUser {
   id:         string;
@@ -81,3 +81,16 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
+// ─── Role helpers ─────────────────────────────────────────────────────────
+export function isAdmin(role?: string | null): boolean {
+  return role === "ADMIN";
+}
+export function isAgent(role?: string | null): boolean {
+  return role === "AGENT" || role === "ADMIN";
+}
+export function isOwner(role?: string | null): boolean {
+  return role === "OWNER";
+}
+export function canList(role?: string | null): boolean {
+  return role === "AGENT" || role === "OWNER" || role === "ADMIN";
+}

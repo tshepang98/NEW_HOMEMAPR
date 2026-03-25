@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/shared/store/auth.store";
 import ApplyToListForm from "@/modules/agents/components/ApplyToListForm";
@@ -13,8 +13,17 @@ export default function ListPrivatelyApplyPage() {
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
   const user = useAuthStore((s) => s.user);
 
-  const [ready, setReady] = useState(false);
-  const [planLabel, setPlanLabel] = useState<string | null>(null);
+  const plan = useMemo(() => {
+    if (!_hydrated || !isLoggedIn || !user || user.role !== "USER") return { hasPlanId: false, planLabel: null as string | null };
+    try {
+      const raw = sessionStorage.getItem(PLAN_KEY);
+      if (!raw) return { hasPlanId: false, planLabel: null as string | null };
+      const parsed = JSON.parse(raw) as { id?: string; name?: string };
+      return { hasPlanId: Boolean(parsed?.id), planLabel: parsed?.name ?? null };
+    } catch {
+      return { hasPlanId: false, planLabel: null as string | null };
+    }
+  }, [_hydrated, isLoggedIn, user]);
 
   useEffect(() => {
     if (!_hydrated) return;
@@ -24,32 +33,26 @@ export default function ListPrivatelyApplyPage() {
       return;
     }
 
-    if (user?.role === "AGENT" || user?.role === "ADMIN") {
+    if (user?.role === "OWNER" || user?.role === "AGENCY" || user?.role === "ADVERTISER") {
+      router.replace("/sell/register");
+      return;
+    }
+
+    if (user?.role === "AGENT") {
+      router.replace("/agents-zone");
+      return;
+    }
+
+    if (user?.role === "ADMIN") {
       router.replace("/list-privately");
       return;
     }
 
-    try {
-      const raw = sessionStorage.getItem(PLAN_KEY);
-      if (!raw) {
-        router.replace("/list-privately");
-        return;
-      }
-      const parsed = JSON.parse(raw) as { id?: string; name?: string };
-      if (!parsed?.id) {
-        router.replace("/list-privately");
-        return;
-      }
-      setPlanLabel(parsed.name ?? null);
-    } catch {
-      router.replace("/list-privately");
-      return;
-    }
+    // USER can apply from this route only when their chosen plan exists in sessionStorage.
+    if (!plan.hasPlanId) router.replace("/list-privately");
+  }, [_hydrated, isLoggedIn, router, user?.role, plan.hasPlanId]);
 
-    setReady(true);
-  }, [_hydrated, isLoggedIn, router, user?.role]);
+  if (!_hydrated || !isLoggedIn || !plan.hasPlanId) return null;
 
-  if (!_hydrated || !ready) return null;
-
-  return <ApplyToListForm selectedPlanLabel={planLabel} />;
+  return <ApplyToListForm selectedPlanLabel={plan.planLabel} />;
 }

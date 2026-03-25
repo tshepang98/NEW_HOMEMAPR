@@ -19,7 +19,8 @@ import PropertiesMobileHeaderControls from "@/modules/properties/components/Prop
 
 const NAV_LINKS = [
   { href: "/properties", label: "Properties" },
-  { href: "/list-privately", label: "List Property" },
+  { href: "/list-privately", label: "List Privately" },
+  { href: "/agents-zone", label: "Join Agent Zone" },
 ];
 
 export default function Navbar() {
@@ -32,6 +33,7 @@ export default function Navbar() {
 
   const user       = useAuthStore((s) => s.user);
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
+  const role       = useAuthStore((s) => s.user?.role);
   const { logout } = useAuth();
   const savedCount = useFavouritesStore((s) => s.ids.length);
 
@@ -48,7 +50,12 @@ export default function Navbar() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  // Close the mobile menu after navigation.
+  // Use an async tick to avoid synchronous setState during an effect.
+  useEffect(() => {
+    const t = window.setTimeout(() => setMobileOpen(false), 0);
+    return () => window.clearTimeout(t);
+  }, [pathname]);
 
   useEffect(() => {
     function update() {
@@ -65,6 +72,7 @@ export default function Navbar() {
   const isAgent    = user?.role === "AGENT";
   const isUser     = user?.role === "USER";
   const isAdmin    = user?.role === "ADMIN";
+  const isOwner    = role === "OWNER";
   const showPropertiesHeader = pathname === "/properties";
   const showMobileDropdown = dropdownOpen && isLoggedIn && !!user;
   const useMapBounds = usePropertyStore((s) => s.useMapBounds);
@@ -145,6 +153,17 @@ export default function Navbar() {
                       >
                         <LayoutDashboard size={14} className="text-gray-400" />
                         Admin dashboard
+                      </Link>
+                    )}
+
+                    {isOwner && (
+                      <Link
+                        href="/sell/dashboard"
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                        onClick={() => setDropdownOpen(false)}
+                      >
+                        <LayoutDashboard size={14} className="text-gray-400" />
+                        Owner dashboard
                       </Link>
                     )}
 
@@ -232,14 +251,34 @@ export default function Navbar() {
           ) : (
             <div className="flex items-center gap-1">
               {NAV_LINKS.map(({ href, label }) => {
+                const linkHref =
+                  href === "/list-privately"
+                    ? (
+                        isAdmin ? "/admin" :
+                        isAgent ? "/dashboard/new-listing" :
+                        isOwner ? "/sell/register" :
+                        role === "AGENCY" ? "/dashboard" :
+                        role === "ADVERTISER" ? "/advertise" :
+                        href
+                      )
+                    : href === "/agents-zone"
+                      ? (
+                          isAdmin ? "/admin" :
+                          isAgent ? "/dashboard/new-listing" :
+                          isOwner ? "/sell/register" :
+                          role === "AGENCY" ? "/dashboard" :
+                          role === "ADVERTISER" ? "/advertise" :
+                          href
+                        )
+                    : href;
                 const active =
                   href === "/properties"
                     ? pathname === "/properties" || pathname === "/"
-                    : pathname.startsWith(href);
+                    : pathname.startsWith(linkHref);
                 return (
                   <Link
                     key={href}
-                    href={href}
+                    href={linkHref}
                     className={cn(
                       "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
                       active
@@ -327,6 +366,17 @@ export default function Navbar() {
                         </Link>
                       )}
 
+                    {isOwner && (
+                      <Link
+                        href="/sell/dashboard"
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                        onClick={() => setDropdownOpen(false)}
+                      >
+                        <LayoutDashboard size={14} className="text-gray-400" />
+                        Owner dashboard
+                      </Link>
+                    )}
+
                       {/* USER links */}
                       {isUser && (
                         <>
@@ -405,6 +455,44 @@ export default function Navbar() {
             Properties
           </Link>
           <Link
+            href={
+              isAdmin ? "/admin" :
+              isOwner ? "/sell/register" :
+              isAgent ? "/dashboard/new-listing" :
+              role === "AGENCY" ? "/dashboard" :
+              role === "ADVERTISER" ? "/advertise" :
+              "/list-privately"
+            }
+            className={cn(
+              "flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium",
+              pathname.startsWith("/list-privately") || pathname.startsWith("/sell")
+                ? "bg-white/10 text-white"
+                : "text-gray-400 hover:text-white"
+            )}
+          >
+            <ListPlus size={15} strokeWidth={1.75} />
+            List Privately
+          </Link>
+          <Link
+            href={
+              isAdmin ? "/admin" :
+              isOwner ? "/sell/register" :
+              isAgent ? "/dashboard/new-listing" :
+              role === "AGENCY" ? "/dashboard" :
+              role === "ADVERTISER" ? "/advertise" :
+              "/agents-zone"
+            }
+            className={cn(
+              "flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium",
+              pathname.startsWith("/agents-zone")
+                ? "bg-white/10 text-white"
+                : "text-gray-400 hover:text-white"
+            )}
+          >
+            <LayoutDashboard size={15} strokeWidth={1.75} />
+            Join Agent Zone
+          </Link>
+          <Link
             href="/advertise"
             className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white"
           >
@@ -435,7 +523,14 @@ export default function Navbar() {
                 </span>
               </button>
               <Link
-                href="/list-privately"
+                href={
+                  isAdmin ? "/admin" :
+                  isOwner ? "/sell/register" :
+                  isAgent ? "/dashboard/new-listing" :
+                  role === "AGENCY" ? "/dashboard" :
+                  role === "ADVERTISER" ? "/advertise" :
+                  "/list-privately"
+                }
                 className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-red-700 text-white hover:bg-red-800"
               >
                 <ListPlus size={15} strokeWidth={1.75} />

@@ -34,7 +34,7 @@ export default function PhotoUploader({
         success: boolean;
         data: { uploadUrl: string; fileUrl: string; fileKey: string };
         message?: string;
-      }>(API.media.presign, {
+      }>(API.media.presign(), {
         method: "POST",
         body: JSON.stringify({
           propertyId,
@@ -71,7 +71,7 @@ export default function PhotoUploader({
         success: boolean;
         message?: string;
         data: { id: string; url: string };
-      }>(API.media.save, {
+      }>(API.media.save(), {
         method: "POST",
         body: JSON.stringify({
           propertyId,
