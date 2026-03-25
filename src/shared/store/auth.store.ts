@@ -1,96 +1,94 @@
 // src/shared/store/auth.store.ts
-
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
-export type UserRole = "USER" | "AGENT" | "AGENCY" | "OWNER" | "ADVERTISER" | "ADMIN";
+export type UserRole = "ADMIN" | "AGENT" | "AGENCY" | "OWNER" | "ADVERTISER" | "USER";
 
 export interface AuthUser {
-  id:         string;
-  email:      string;
-  firstName?: string;
-  lastName?:  string;
-  role:       UserRole;
-  agentId?:   string;
+  id:          string;
+  email:       string;
+  role:        UserRole;
+  firstName?:  string;
+  lastName?:   string;
+  phone?:      string;
+  isVerified?: boolean;
+  createdAt?:  string;
 }
 
-interface AuthState {
+export interface AuthState {
   user:         AuthUser | null;
+  agentId:      string | null;
+  isLoggedIn:   boolean;
   accessToken:  string | null;
   refreshToken: string | null;
-  isLoggedIn:   boolean;
   _hydrated:    boolean;
-
-  setAuth:     (user: AuthUser, accessToken: string, refreshToken: string) => void;
-  setTokens:   (accessToken: string, refreshToken: string) => void;
-  setAgentId:  (agentId: string) => void;
-  clearAuth:   () => void;
-  setHydrated: () => void;
+  setAuth:     (tokens: { accessToken: string; refreshToken: string }, user: AuthUser) => void;
+  setAgentId:  (id: string) => void;
+  setUser:     (user: AuthUser) => void;
+  logout:      () => void;
+  clearAuth:   () => void;   // alias for logout — keeps old components working
+  setHydrated: (v: boolean) => void;
 }
+
+function syncCookie(accessToken: string | null, user: AuthUser | null) {
+  if (typeof document === "undefined") return;
+  if (!accessToken) {
+    document.cookie = "hm-auth=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    return;
+  }
+  const val = JSON.stringify({ state: { accessToken, user, isLoggedIn: true } });
+  document.cookie = `hm-auth=${encodeURIComponent(val)}; path=/; SameSite=Lax`;
+}
+
+const RESET = {
+  user: null, agentId: null, isLoggedIn: false,
+  accessToken: null, refreshToken: null,
+};
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
-      user:         null,
-      accessToken:  null,
-      refreshToken: null,
-      isLoggedIn:   false,
-      _hydrated:    false,
+      ...RESET,
+      _hydrated: false,
 
-      setHydrated: () => set({ _hydrated: true }),
-
-      setAuth: (user, accessToken, refreshToken) => {
-        if (typeof document !== "undefined") {
-          document.cookie = `hm-access-token=${accessToken}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
-        }
-        set({ user, accessToken, refreshToken, isLoggedIn: true });
+      setAuth: (tokens, user) => {
+        set({ user, isLoggedIn: true, ...tokens });
+        syncCookie(tokens.accessToken, user);
       },
 
-      setTokens: (accessToken, refreshToken) => {
-        if (typeof document !== "undefined") {
-          document.cookie = `hm-access-token=${accessToken}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
-        }
-        set((s) => ({ ...s, accessToken, refreshToken }));
-      },
+      setAgentId: (id) => set({ agentId: id }),
+      setUser:    (user) => set({ user }),
 
-      // Patches agentId onto the stored user after fetching GET /agents/me
-      setAgentId: (agentId: string) =>
-        set((s) => ({
-          user: s.user ? { ...s.user, agentId } : s.user,
-        })),
+      logout: () => {
+        set(RESET);
+        syncCookie(null, null);
+      },
 
       clearAuth: () => {
-        if (typeof document !== "undefined") {
-          document.cookie = "hm-access-token=; path=/; max-age=0";
-        }
-        set({ user: null, accessToken: null, refreshToken: null, isLoggedIn: false });
+        set(RESET);
+        syncCookie(null, null);
       },
+
+      setHydrated: (v) => set({ _hydrated: v }),
     }),
     {
       name:    "hm-auth",
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({
-        user:         s.user,
-        accessToken:  s.accessToken,
-        refreshToken: s.refreshToken,
-        isLoggedIn:   s.isLoggedIn,
-      }),
       onRehydrateStorage: () => (state) => {
-        state?.setHydrated();
+        state?.setHydrated(true);
+        if (state?.isLoggedIn && state.accessToken) {
+          syncCookie(state.accessToken, state.user ?? null);
+        }
       },
     }
   )
 );
-// ─── Role helpers ─────────────────────────────────────────────────────────
-export function isAdmin(role?: string | null): boolean {
-  return role === "ADMIN";
-}
-export function isAgent(role?: string | null): boolean {
-  return role === "AGENT" || role === "ADMIN";
-}
-export function isOwner(role?: string | null): boolean {
-  return role === "OWNER";
-}
-export function canList(role?: string | null): boolean {
-  return role === "AGENT" || role === "OWNER" || role === "ADMIN";
-}
+
+// ─── Pure role helpers ────────────────────────────────────────────────────
+export function isAdmin(role?: string | null)       { return role === "ADMIN"; }
+export function isAgent(role?: string | null)       { return role === "AGENT" || role === "AGENCY" || role === "ADMIN"; }
+export function isOwner(role?: string | null)       { return role === "OWNER"; }
+export function isAdvertiser(role?: string | null)  { return role === "ADVERTISER"; }
+export function isUser(role?: string | null)        { return role === "USER"; }
+export function canList(role?: string | null)       { return isAgent(role) || isOwner(role); }
+export function canAccessDashboard(role?: string | null) { return isAgent(role) || isAdmin(role); }

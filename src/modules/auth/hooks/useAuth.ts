@@ -82,16 +82,7 @@ export function useAuth() {
         ? await resolveAgentId((userObj?.agentId ?? payload.agentId) as string | undefined)
         : (userObj?.agentId ?? payload.agentId) as string | undefined;
 
-      setAuth(
-        {
-          id:      (userObj?.id    ?? payload.sub)   as string,
-          email:   (userObj?.email ?? payload.email) as string,
-          role,
-          agentId,
-        },
-        accessTok,
-        refreshTok
-      );
+      setAuth({ accessToken: accessTok, refreshToken: refreshTok }, { id: (userObj?.id    ?? payload.sub)   as string, email: (userObj?.email ?? payload.email) as string, role });
 
       addToast("Account created! Welcome to HomeMapr.", "success");
 
@@ -144,16 +135,7 @@ export function useAuth() {
         ? await resolveAgentId((userObj?.agentId ?? payload.agentId) as string | undefined)
         : (userObj?.agentId ?? payload.agentId) as string | undefined;
 
-      setAuth(
-        {
-          id:      (userObj?.id    ?? payload.sub)   as string,
-          email:   (userObj?.email ?? payload.email) as string,
-          role,
-          agentId,
-        },
-        accessTok,
-        refreshTok
-      );
+      setAuth({ accessToken: accessTok, refreshToken: refreshTok }, { id: (userObj?.id    ?? payload.sub)   as string, email: (userObj?.email ?? payload.email) as string, role });
 
       addToast("Welcome back!", "success");
 
@@ -228,16 +210,7 @@ export function useAuth() {
         ? await resolveAgentId(payload.agentId as string | undefined)
         : (payload.agentId as string | undefined);
 
-      setAuth(
-        {
-          id:    payload.sub    as string,
-          email: payload.email  as string,
-          role,
-          agentId: role === "AGENT" ? agentId : payload.agentId as string | undefined,
-        },
-        newAccessToken,
-        newRefreshToken
-      );
+      setAuth({ accessToken: newAccessToken, refreshToken: newRefreshToken }, { id: payload.sub as string, email: payload.email as string, role });
     } catch {
       console.warn("[restoreSession] failed — keeping existing session");
     }

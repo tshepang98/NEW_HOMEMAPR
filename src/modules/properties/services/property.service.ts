@@ -25,7 +25,7 @@ function buildQuery(params: Record<string, unknown>): string {
 
 export async function getProperties(params: PropertyQueryParams = {}): Promise<PropertiesResult> {
   return apiClient<PaginatedProperties | ApiError>(
-    `${API.properties.list}${buildQuery(params as Record<string, unknown>)}`,
+    `${API.properties.list()}${buildQuery(params as Record<string, unknown>)}`,
     { method: "GET", auth: false }
   );
 }
@@ -39,7 +39,7 @@ export async function searchProperties(params: PropertyQueryParams = {}): Promis
   }
 
   return apiClient<PaginatedProperties | ApiError>(
-    `${API.properties.search}${buildQuery(qParams)}`,
+    `${API.properties.search()}${buildQuery(qParams)}`,
     { method: "GET", auth: false }
   );
 }
@@ -53,7 +53,7 @@ export async function getPropertyById(id: string): Promise<SinglePropResult> {
 
 export async function getMyListings(params: PropertyQueryParams = {}): Promise<PropertiesResult> {
   return apiClient<PaginatedProperties | ApiError>(
-    `${API.properties.myListings}${buildQuery(params as Record<string, unknown>)}`,
+    `${API.properties.myListings()}${buildQuery(params as Record<string, unknown>)}`,
     { method: "GET", auth: true }
   );
 }

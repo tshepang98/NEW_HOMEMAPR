@@ -1,40 +1,43 @@
-"use client";
+// src/modules/owners/hooks/useOwnerDashboard.ts
+// Rule: data fetching + business logic only. No JSX.
 
-import { useCallback, useEffect, useState } from "react";
-import * as ownerService from "@/modules/owners/services/owner.service";
+import { useState, useEffect } from "react";
+import { apiClient }           from "@/shared/services/api.client";
+import { API }                 from "@/config/api.config";
 
-export function useOwnerDashboard() {
-  const [profile, setProfile] = useState<ownerService.OwnerProfile | null>(null);
-  const [properties, setProperties] = useState<ownerService.OwnerProperty[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [profileRes, propsRes] = await Promise.all([
-        ownerService.getMyOwnerProfile(),
-        ownerService.getMyOwnerProperties(1, 20),
-      ]);
-
-      if (profileRes.data?.success === true) {
-        setProfile(profileRes.data.data);
-      }
-      if (propsRes.data?.success === true && Array.isArray(propsRes.data.data)) {
-        setProperties(propsRes.data.data as ownerService.OwnerProperty[]);
-      }
-    } catch {
-      setError("Could not load owner dashboard.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  return { profile, properties, loading, error, refetch: load };
+export interface OwnerProperty {
+  id:          string;
+  title:       string;
+  price:       string | number;
+  status:      string;
+  isPaid:      boolean;
+  listingPlan: string;
+  viewCount:   number;
+  expiresAt:   string | null;
+  suburb:      { name: string; city: { name: string } } | null;
+  media:       { url: string; type: string; order: number }[];
+  _count:      { leads: number };
 }
 
+export function useOwnerDashboard() {
+  const [properties, setProperties] = useState<OwnerProperty[]>([]);
+  const [loading,    setLoading]    = useState(true);
+  const [error,      setError]      = useState<string | null>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    apiClient<unknown>(API.owners.properties(), { method: "GET", auth: true })
+      .then(({ data }) => {
+        const d = data as Record<string, unknown>;
+        if (d?.success === true) {
+          setProperties((d.data as OwnerProperty[]) ?? []);
+        } else {
+          setError((d?.message as string) ?? "Could not load listings.");
+        }
+      })
+      .catch(() => setError("Could not load listings."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return { properties, loading, error };
+}
