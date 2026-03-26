@@ -4,6 +4,25 @@ import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { loadGoogleMapsPlaces } from "@/modules/properties/utils/googlePlacesLoader";
 
+type GooglePlace = {
+  formatted_address?: string;
+  name?: string;
+  geometry?: {
+    location?: {
+      lat?: () => number;
+      lng?: () => number;
+    };
+  };
+};
+
+type AutocompleteCtor = new (
+  el: HTMLInputElement,
+  opts: unknown
+) => {
+  getPlace?: () => GooglePlace | undefined;
+  addListener: (event: string, cb: () => void) => void;
+};
+
 export function useGooglePlacesAddressAutocomplete({
   inputRef,
   enabled = true,
@@ -12,13 +31,13 @@ export function useGooglePlacesAddressAutocomplete({
   inputRef: RefObject<HTMLInputElement | null>;
   enabled?: boolean;
   onSelect: (args: {
-    place: any;
+    place: GooglePlace;
     formattedAddress: string;
     lat: number | null;
     lng: number | null;
   }) => void;
 }) {
-  const autocompleteRef = useRef<any>(null);
+  const autocompleteRef = useRef<unknown>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -31,7 +50,10 @@ export function useGooglePlacesAddressAutocomplete({
         await loadGoogleMapsPlaces();
         if (cancelled) return;
 
-        const AutocompleteCtor = window.google?.maps?.places?.Autocomplete;
+        const AutocompleteCtor = (
+          (window.google as unknown as { maps?: { places?: { Autocomplete?: AutocompleteCtor } } })
+            ?.maps?.places?.Autocomplete
+        );
         if (!AutocompleteCtor) return;
 
         const el = inputRef.current;

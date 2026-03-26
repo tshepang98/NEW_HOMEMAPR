@@ -106,7 +106,7 @@ export default function DashboardPage() {
             Welcome back{profile?.firstName ? `, ${profile.firstName}` : ""}
           </h1>
           <p className="text-[14px] text-gray-500 mt-0.5">
-            Here's what's happening with your listings.
+            Here&apos;s what&apos;s happening with your listings.
           </p>
         </div>
         <Link

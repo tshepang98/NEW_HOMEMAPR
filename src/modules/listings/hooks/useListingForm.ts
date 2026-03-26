@@ -103,7 +103,7 @@ export function useListingForm(editId?: string) {
         return propertyId ?? null;
       } else {
         const message = (d?.message as string | undefined) ?? "Failed to save listing.";
-        const validationErrors = (d as any)?.errors as
+        const validationErrors = (d as { errors?: unknown }).errors as
           | Array<{ field?: string; message?: string }>
           | undefined;
 

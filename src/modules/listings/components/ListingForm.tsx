@@ -79,9 +79,9 @@ export default function ListingForm({ editId }: ListingFormProps) {
     inputRef: placeInputRef,
     enabled: step === 2,
     onSelect: ({ formattedAddress, lat, lng }) => {
-      setField("address", formattedAddress as any);
-      setField("latitude", (lat ?? null) as any);
-      setField("longitude", (lng ?? null) as any);
+      setField("address", formattedAddress);
+      setField("latitude", lat ?? null);
+      setField("longitude", lng ?? null);
     },
   });
 

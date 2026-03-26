@@ -1,7 +1,7 @@
 declare global {
   interface Window {
     __HM_GOOGLE_PLACES_PROMISE__?: Promise<void>;
-    google?: any;
+    google?: unknown;
   }
 }
 
@@ -9,7 +9,10 @@ export function loadGoogleMapsPlaces(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
 
   const placesIsReady = () => {
-    const p = window.google?.maps?.places;
+    const p = (window.google as
+      | { maps?: { places?: { Autocomplete?: unknown } } }
+      | undefined
+    )?.maps?.places;
     return !!(p && p.Autocomplete);
   };
 

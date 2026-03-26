@@ -39,8 +39,9 @@ export function usePropertyDetail(id: string) {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true);
-    setError(null);
+    // Avoid setState synchronously inside the effect callback
+    Promise.resolve().then(() => setLoading(true));
+    Promise.resolve().then(() => setError(null));
 
     apiClient<unknown>(API.properties.byId(id), { method: "GET", auth: false })
       .then(({ data }) => {

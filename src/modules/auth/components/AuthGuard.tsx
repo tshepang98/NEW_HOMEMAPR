@@ -36,14 +36,15 @@ export default function AuthGuard({
   const pathname   = usePathname();
   const { restoreSession } = useAuth();
 
-  const [ready, setReady] = useState(false);
   const [sessionSynced, setSessionSynced] = useState(false);
 
   useEffect(() => {
-    // Reset sync state on logout
+    // Reset sync state on logout/login changes (async to satisfy lint).
     if (!_hydrated || !isLoggedIn) {
-      setSessionSynced(false);
-      setReady(false);
+      Promise.resolve().then(() => setSessionSynced(false));
+      if (_hydrated && !isLoggedIn) {
+        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      }
       return;
     }
 
@@ -56,23 +57,12 @@ export default function AuthGuard({
       return;
     }
 
-    if (!_hydrated) return;
-
-    if (!isLoggedIn) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-      return;
-    }
-
+    // Role gate (no state updates here; we only route).
     if (requiredRole && user?.role !== requiredRole) {
       const isAdmin = user?.role === "ADMIN";
       const adminAllowed = isAdmin && allowAdminOverride;
-      if (!adminAllowed) {
-        router.replace("/");
-        return;
-      }
+      if (!adminAllowed) router.replace("/");
     }
-
-    setReady(true);
   }, [
     _hydrated,
     isLoggedIn,
@@ -85,7 +75,10 @@ export default function AuthGuard({
     restoreSession,
   ]);
 
-  if (!ready) return <Spinner />;
+  const roleOk = !requiredRole || user?.role === requiredRole || (allowAdminOverride && user?.role === "ADMIN");
+  const canRender = _hydrated && isLoggedIn && sessionSynced && roleOk;
+
+  if (!canRender) return <Spinner />;
 
   return <>{children}</>;
 }

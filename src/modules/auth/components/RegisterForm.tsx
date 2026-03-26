@@ -8,11 +8,21 @@ import { useAuth } from "../hooks/useAuth";
 import Input  from "@/shared/components/ui/Input";
 import Button from "@/shared/components/ui/Button";
 
-function validate(email: string, password: string, confirmPassword: string) {
+function validate(
+  email: string,
+  password: string,
+  confirmPassword: string,
+  firstName: string,
+  lastName: string,
+) {
   return {
     email:
       !email ? "Email is required" :
       !/\S+@\S+\.\S+/.test(email) ? "Enter a valid email" : "",
+    firstName:
+      !firstName.trim() ? "First name is required" : "",
+    lastName:
+      !lastName.trim() ? "Last name is required" : "",
     password:
       !password ? "Password is required" :
       password.length < 8 ? "Must be at least 8 characters" :
@@ -45,12 +55,20 @@ export default function RegisterForm() {
   const redirectTo   = searchParams.get("next") ?? "/";
   const { register, loading, error } = useAuth();
 
+  const [firstName,      setFirstName]      = useState("");
+  const [lastName,       setLastName]       = useState("");
   const [email,           setEmail]           = useState("");
   const [password,        setPassword]        = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [touched, setTouched] = useState({ email: false, password: false, confirmPassword: false });
+  const [touched, setTouched] = useState({
+    firstName: false,
+    lastName: false,
+    email: false,
+    password: false,
+    confirmPassword: false,
+  });
 
-  const errors  = validate(email, password, confirmPassword);
+  const errors  = validate(email, password, confirmPassword, firstName, lastName);
   const strength = password ? passwordStrength(password) : 0;
 
   function touch(field: keyof typeof touched) {
@@ -59,9 +77,21 @@ export default function RegisterForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setTouched({ email: true, password: true, confirmPassword: true });
-    if (errors.email || errors.password || errors.confirmPassword) return;
-    await register({ email, password, confirmPassword }, redirectTo);
+    setTouched({
+      firstName: true,
+      lastName: true,
+      email: true,
+      password: true,
+      confirmPassword: true,
+    });
+    if (errors.email || errors.firstName || errors.lastName || errors.password || errors.confirmPassword) return;
+    await register({
+      email,
+      password,
+      confirmPassword,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+    }, redirectTo);
   }
 
   return (
@@ -93,6 +123,31 @@ export default function RegisterForm() {
                 {error}
               </div>
             )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="First name"
+                type="text"
+                placeholder="John"
+                autoComplete="given-name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                onBlur={() => touch("firstName")}
+                error={touched.firstName ? errors.firstName : ""}
+                required
+              />
+              <Input
+                label="Last name"
+                type="text"
+                placeholder="Doe"
+                autoComplete="family-name"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                onBlur={() => touch("lastName")}
+                error={touched.lastName ? errors.lastName : ""}
+                required
+              />
+            </div>
 
             <Input
               label="Email address"

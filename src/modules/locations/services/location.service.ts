@@ -32,7 +32,7 @@ export async function getCountries() {
 export async function getProvinces(countryId?: string) {
   if (countryId) {
     return apiClient<LocationsResponse | ApiError>(
-      `${API.locations.provinces()}?countryId=${countryId}`,
+      `${API.locations.provinces(countryId)}`,
       { method: "GET", auth: false }
     );
   }
@@ -49,23 +49,23 @@ export async function getProvinces(countryId?: string) {
     return { data: { success: false, message: "No country found" } as ApiError };
   }
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.provinces()}?countryId=${za.id}`,
+    `${API.locations.provinces(za.id)}`,
     { method: "GET", auth: false }
   );
 }
 
-export async function getCities(provinceId?: string) {
+export async function getCities(provinceId?: string, page = 1, limit = 100) {
   if (!provinceId) return { data: { success: false, message: "provinceId is required" } as ApiError };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.cities()}?provinceId=${provinceId}&page=1&limit=100`,
+    `${API.locations.cities(provinceId)}?page=${page}&limit=${limit}`,
     { method: "GET", auth: false }
   );
 }
 
-export async function getSuburbs(cityId?: string, limit = 200) {
+export async function getSuburbs(cityId?: string, page = 1, limit = 200) {
   if (!cityId) return { data: { success: false, message: "cityId is required" } as ApiError };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.suburbs()}?cityId=${cityId}&page=1&limit=${limit}`,
+    `${API.locations.suburbs(cityId)}?page=${page}&limit=${limit}`,
     { method: "GET", auth: false }
   );
 }
@@ -73,7 +73,7 @@ export async function getSuburbs(cityId?: string, limit = 200) {
 export async function searchSuburbs(q: string) {
   if (q.length < 2) return { data: { success: true as const, data: [] } };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.search()}?q=${encodeURIComponent(q)}&type=suburb&page=1&limit=20`,
+    `${API.locations.suburbsSearch()}?q=${encodeURIComponent(q)}&page=1&limit=20`,
     { method: "GET", auth: false }
   );
 }
@@ -81,7 +81,7 @@ export async function searchSuburbs(q: string) {
 export async function searchCities(q: string) {
   if (q.length < 2) return { data: { success: true as const, data: [] } };
   return apiClient<LocationsResponse | ApiError>(
-    `${API.locations.search()}?q=${encodeURIComponent(q)}&type=city&page=1&limit=20`,
+    `${API.locations.citiesSearch()}?q=${encodeURIComponent(q)}&page=1&limit=20`,
     { method: "GET", auth: false }
   );
 }

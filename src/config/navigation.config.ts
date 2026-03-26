@@ -177,7 +177,7 @@ export const PUBLIC_NAV: TopNavItem[] = [
           links: [
             {
               label:       "List your rental",
-              href:        "/sell/privately",
+              href:        "/list-privately",
               icon:        Home,
               description: "Advertise your rental property",
             },
@@ -203,13 +203,13 @@ export const PUBLIC_NAV: TopNavItem[] = [
           links: [
             {
               label:       "Sell with an Agent",
-              href:        "/sell/agent",
+              href:        "/agents-zone",
               icon:        Users,
               description: "Connect with a verified estate agent",
             },
             {
               label:       "Sell Privately",
-              href:        "/sell/privately",
+              href:        "/list-privately",
               icon:        Home,
               description: "List directly from R299 — no agent needed",
             },

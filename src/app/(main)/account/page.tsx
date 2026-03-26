@@ -1,59 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { useAuthStore } from "@/shared/store/auth.store";
 import { useAuth }      from "@/modules/auth/hooks/useAuth";
-import { useUiStore }   from "@/shared/store/ui.store";
-import { apiClient }    from "@/shared/services/api.client";
-import { API }          from "@/config/api.config";
 import Card, { CardHeader, CardTitle } from "@/shared/components/ui/Card";
-import Input  from "@/shared/components/ui/Input";
 import Button from "@/shared/components/ui/Button";
 
 export default function AccountPage() {
   const user     = useAuthStore((s) => s.user);
   const { logout } = useAuth();
-  const addToast = useUiStore((s) => s.addToast);
-
-  // Password change
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword,     setNewPassword]     = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [savingPw,        setSavingPw]        = useState(false);
-  const [pwError,         setPwError]         = useState<string | null>(null);
-
-  async function handlePasswordChange() {
-    setPwError(null);
-    if (newPassword !== confirmPassword) {
-      setPwError("New passwords do not match.");
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPwError("Password must be at least 8 characters.");
-      return;
-    }
-    setSavingPw(true);
-    try {
-      const { data } = await apiClient(API.users.password(), {
-        method: "PATCH",
-        body:   JSON.stringify({ currentPassword, newPassword }),
-        auth:   true,
-      });
-      const d = data as Record<string, unknown>;
-      if (d?.success === true) {
-        addToast("Password updated successfully.", "success");
-        setCurrentPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
-      } else {
-        setPwError((d?.message as string | undefined) ?? "Failed to update password.");
-      }
-    } catch {
-      setPwError("Something went wrong.");
-    } finally {
-      setSavingPw(false);
-    }
-  }
 
   return (
     <div className="max-w-xl mx-auto px-4 py-8 flex flex-col gap-6">
@@ -82,44 +36,14 @@ export default function AccountPage() {
         </div>
       </Card>
 
-      {/* Change password */}
+      {/* Password change */}
       <Card>
         <CardHeader>
-          <CardTitle>Change password</CardTitle>
+          <CardTitle>Password</CardTitle>
         </CardHeader>
-        <div className="flex flex-col gap-4">
-          <Input
-            label="Current password"
-            name="currentPassword"
-            type="password"
-            placeholder="Enter current password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-          />
-          <Input
-            label="New password"
-            name="newPassword"
-            type="password"
-            placeholder="At least 8 characters"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-          />
-          <Input
-            label="Confirm new password"
-            name="confirmPassword"
-            type="password"
-            placeholder="Repeat new password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-          />
-          {pwError && <p className="text-xs text-red-500">{pwError}</p>}
-          <Button
-            onClick={handlePasswordChange}
-            loading={savingPw}
-            disabled={!currentPassword || !newPassword || !confirmPassword}
-          >
-            Update password
-          </Button>
+        <div className="text-sm text-gray-600">
+          Password updates are handled via the `Forgot password` flow (email reset token).
+          Use the link on the login page to change your password.
         </div>
       </Card>
 

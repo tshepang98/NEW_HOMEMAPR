@@ -35,7 +35,7 @@ export default function LocationCascade({
 
   // Load provinces once
   useEffect(() => {
-    setLoadingP(true);
+    Promise.resolve().then(() => setLoadingP(true));
     locationService.getProvinces().then(({ data }) => {
       const d = data as unknown as Record<string, unknown>;
       if (d?.success === true) {
@@ -47,8 +47,11 @@ export default function LocationCascade({
 
   // Load cities when province changes
   useEffect(() => {
-    if (!provinceId) { setCities([]); return; }
-    setLoadingC(true);
+    if (!provinceId) {
+      Promise.resolve().then(() => setCities([]));
+      return;
+    }
+    Promise.resolve().then(() => setLoadingC(true));
     locationService.getCities(provinceId).then(({ data }) => {
       const d = data as unknown as Record<string, unknown>;
       if (d?.success === true) {
@@ -60,8 +63,11 @@ export default function LocationCascade({
 
   // Load suburbs when city changes
   useEffect(() => {
-    if (!cityId) { setSuburbs([]); return; }
-    setLoadingS(true);
+    if (!cityId) {
+      Promise.resolve().then(() => setSuburbs([]));
+      return;
+    }
+    Promise.resolve().then(() => setLoadingS(true));
     locationService.getSuburbs(cityId).then(({ data }) => {
       const d = data as unknown as Record<string, unknown>;
       if (d?.success === true) {

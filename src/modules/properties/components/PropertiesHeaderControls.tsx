@@ -53,6 +53,9 @@ const PRICE_MAX_OPTIONS = [
   { value: "10000000", label: "R10m+" },
 ] as const;
 
+type SelectOption = { value: string; label: string };
+type PropertyTypeOption = (typeof PROPERTY_TYPE_OPTIONS)[number]["value"];
+
 export default function PropertiesHeaderControls() {
   const filters = usePropertyStore((s) => s.filters);
   const setFilter = usePropertyStore((s) => s.setFilter);
@@ -79,7 +82,7 @@ export default function PropertiesHeaderControls() {
             <button
               key={opt.value}
               type="button"
-              onClick={() => setFilter("listingType", opt.value as any)}
+              onClick={() => setFilter("listingType", opt.value)}
               className={cn(
                 "px-3 py-1.5 text-sm font-medium transition-colors",
                 active
@@ -98,8 +101,8 @@ export default function PropertiesHeaderControls() {
         <Select
           label=""
           value={filters.propertyType}
-          onChange={(e) => setFilter("propertyType", e.target.value as any)}
-          options={PROPERTY_TYPE_OPTIONS as any}
+          onChange={(e) => setFilter("propertyType", e.target.value as PropertyTypeOption)}
+          options={PROPERTY_TYPE_OPTIONS as unknown as SelectOption[]}
           className="text-sm bg-white/5 text-white border-gray-700"
         />
       </div>
@@ -136,7 +139,7 @@ export default function PropertiesHeaderControls() {
                     e.target.value === "" ? "" : Number(e.target.value)
                   )
                 }
-                options={PRICE_MIN_OPTIONS as any}
+                options={PRICE_MIN_OPTIONS as unknown as SelectOption[]}
               />
               <Select
                 label="Max price"
@@ -148,7 +151,7 @@ export default function PropertiesHeaderControls() {
                     e.target.value === "" ? "" : Number(e.target.value)
                   )
                 }
-                options={PRICE_MAX_OPTIONS as any}
+                options={PRICE_MAX_OPTIONS as unknown as SelectOption[]}
               />
               <Select
                 label="Bedrooms"
@@ -160,7 +163,7 @@ export default function PropertiesHeaderControls() {
                     e.target.value === "" ? "" : Number(e.target.value)
                   )
                 }
-                options={BEDROOM_OPTIONS as any}
+                options={BEDROOM_OPTIONS as unknown as SelectOption[]}
               />
               <div className="flex items-end">
                 <Button

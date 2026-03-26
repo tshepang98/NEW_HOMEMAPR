@@ -5,6 +5,7 @@ export interface AdminDashboardStats {
   totalUsers:          number;
   totalAgents:         number;
   totalProperties:     number;
+  activeProperties:    number;
   totalLeads:          number;
   activeSubscriptions: number;
   totalRevenue:        string;

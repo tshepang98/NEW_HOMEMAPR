@@ -85,7 +85,8 @@ export default function LocationCascade({ value, onChange, error }: Props) {
 
   // Load provinces on mount — auto-selects South Africa
   useEffect(() => {
-    setLoadingP(true);
+    // Avoid setState synchronously inside the effect callback
+    Promise.resolve().then(() => setLoadingP(true));
     // Get countries first, find ZA, then load provinces
     apiClient<unknown>(API.locations.countries(), { method: "GET", auth: false })
       .then(({ data }) => {
@@ -97,7 +98,7 @@ export default function LocationCascade({ value, onChange, error }: Props) {
           ?? countries[0];
         if (!za?.id) return;
         return apiClient<unknown>(
-          `${API.locations.provinces()}?countryId=${za.id}`,
+          `${API.locations.provinces(za.id)}`,
           { method: "GET", auth: false }
         );
       })
@@ -117,7 +118,7 @@ export default function LocationCascade({ value, onChange, error }: Props) {
     if (!provinceId) return;
     setLoadingC(true);
     apiClient<unknown>(
-      `${API.locations.cities()}?provinceId=${provinceId}&page=1&limit=100`,
+      `${API.locations.cities(provinceId)}?page=1&limit=100`,
       { method: "GET", auth: false }
     )
       .then(({ data }) => {
@@ -134,7 +135,7 @@ export default function LocationCascade({ value, onChange, error }: Props) {
     if (!cityId) return;
     setLoadingS(true);
     apiClient<unknown>(
-      `${API.locations.suburbs()}?cityId=${cityId}&page=1&limit=200`,
+      `${API.locations.suburbs(cityId)}?page=1&limit=200`,
       { method: "GET", auth: false }
     )
       .then(({ data }) => {

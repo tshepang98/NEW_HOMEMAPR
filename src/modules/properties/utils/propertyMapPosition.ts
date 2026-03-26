@@ -23,10 +23,7 @@ export function getPropertyLatLng(p: PropertySummary): LatLngLiteral | null {
     };
   };
 
-  const coordsRaw =
-    (anyP as any).coordinates ??
-    (anyP.location as any)?.coordinates ??
-    (p.location as any)?.coordinates;
+  const coordsRaw = anyP.coordinates ?? anyP.location?.coordinates;
 
   const coordsPair = Array.isArray(coordsRaw) && coordsRaw.length >= 2 ? coordsRaw : null;
 

@@ -25,6 +25,9 @@ export function useFavourites() {
 
   const toggle = useCallback(async (propertyId: string) => {
     if (!isLoggedIn) return;
+
+    const currentlyFav = favourited.has(propertyId);
+
     // Optimistic update
     setFavourited((prev) => {
       const next = new Set(prev);
@@ -32,11 +35,12 @@ export function useFavourites() {
       else next.add(propertyId);
       return next;
     });
-    // Persist
-    await apiClient(
-      API.favourites.toggle(propertyId),
-      { method: "POST", auth: true }
-    ).catch(() => {
+
+    // Persist: backend uses POST to add, DELETE to remove
+    await apiClient(API.favourites.toggle(propertyId), {
+      method: currentlyFav ? "DELETE" : "POST",
+      auth: true,
+    }).catch(() => {
       // Revert on failure
       setFavourited((prev) => {
         const next = new Set(prev);
@@ -45,7 +49,7 @@ export function useFavourites() {
         return next;
       });
     });
-  }, [isLoggedIn]);
+  }, [isLoggedIn, favourited]);
 
   return {
     favourited,

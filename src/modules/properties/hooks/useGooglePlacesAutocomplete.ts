@@ -4,6 +4,31 @@ import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { loadGoogleMapsPlaces } from "../utils/googlePlacesLoader";
 
+type AddressComponent = {
+  long_name?: string;
+  types?: string[];
+};
+
+type Place = {
+  address_components?: AddressComponent[];
+  name?: string;
+  formatted_address?: string;
+  geometry?: {
+    location?: {
+      lat?: () => number;
+      lng?: () => number;
+    };
+  };
+};
+
+type AutocompleteCtor = new (
+  el: HTMLInputElement,
+  opts: unknown
+) => {
+  getPlace?: () => Place | undefined;
+  addListener: (event: string, cb: () => void) => void;
+};
+
 function stripDigitsKeepPunctuation(v: string) {
   return (v ?? "")
     .replace(/[0-9]/g, "")
@@ -12,8 +37,8 @@ function stripDigitsKeepPunctuation(v: string) {
     .trimStart();
 }
 
-function buildRegionQueryFromPlace(place: any): string {
-  const comps: any[] = Array.isArray(place?.address_components)
+function buildRegionQueryFromPlace(place: Place): string {
+  const comps: AddressComponent[] = Array.isArray(place?.address_components)
     ? place.address_components
     : [];
 
@@ -48,10 +73,10 @@ export function useGooglePlacesAutocomplete({
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
   onSelectLabel: (label: string) => void;
-  onSelectPlace?: (place: any, label: string) => void;
+  onSelectPlace?: (place: Place, label: string) => void;
   enabled?: boolean;
 }) {
-  const autocompleteRef = useRef<any>(null);
+  const autocompleteRef = useRef<unknown>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -63,7 +88,10 @@ export function useGooglePlacesAutocomplete({
       await loadGoogleMapsPlaces();
       if (cancelled) return;
 
-      const AutocompleteCtor = window.google?.maps?.places?.Autocomplete;
+      const AutocompleteCtor = (
+        (window.google as unknown as { maps?: { places?: { Autocomplete?: AutocompleteCtor } } })
+          ?.maps?.places?.Autocomplete
+      );
       if (!AutocompleteCtor) return;
 
       const el = inputRef.current;

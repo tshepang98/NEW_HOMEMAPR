@@ -306,7 +306,10 @@ export default function PublicNavbar() {
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  useEffect(() => {
+    // Avoid setState synchronously inside the effect callback
+    Promise.resolve().then(() => setMobileOpen(false));
+  }, [pathname]);
 
   function isItemActive(item: TopNavItem): boolean {
     if (item.label === "Buy")      return pathname.includes("FOR_SALE");

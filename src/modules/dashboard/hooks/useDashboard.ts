@@ -45,7 +45,6 @@ export function useDashboard() {
   const [error,     setError]     = useState<string | null>(null);
 
   useEffect(() => {
-    setLoading(true);
     Promise.all([
       apiClient<unknown>(API.agents.me(),        { method: "GET", auth: true }),
       apiClient<unknown>(API.agents.dashboard(), { method: "GET", auth: true }),

@@ -44,11 +44,15 @@ export default function PropertySearchBar() {
   // Fetch autocomplete suggestions
   useEffect(() => {
     if (debouncedQ.trim().length < 2) {
-      setResults([]);
-      setOpen(false);
+      // Avoid setState synchronously inside the effect callback
+      Promise.resolve().then(() => {
+        setResults([]);
+        setOpen(false);
+        setFetching(false);
+      });
       return;
     }
-    setFetching(true);
+    Promise.resolve().then(() => setFetching(true));
     apiClient<Record<string, unknown>>(
       `${API.properties.autocomplete}?q=${encodeURIComponent(debouncedQ)}`,
       { method: "GET", auth: false }

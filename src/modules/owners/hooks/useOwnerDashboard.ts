@@ -25,7 +25,6 @@ export function useOwnerDashboard() {
   const [error,      setError]      = useState<string | null>(null);
 
   useEffect(() => {
-    setLoading(true);
     apiClient<unknown>(API.owners.properties(), { method: "GET", auth: true })
       .then(({ data }) => {
         const d = data as Record<string, unknown>;

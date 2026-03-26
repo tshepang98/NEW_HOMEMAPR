@@ -48,6 +48,8 @@ const PRICE_MAX_OPTIONS = [
   { value: "10000000", label: "R10m+" },
 ] as const;
 
+type SelectOption = { value: string; label: string };
+
 export default function PropertiesMobileHeaderControls() {
   const filters = usePropertyStore((s) => s.filters);
   const setFilter = usePropertyStore((s) => s.setFilter);
@@ -75,7 +77,7 @@ export default function PropertiesMobileHeaderControls() {
         <div className="flex items-center rounded-lg border border-gray-700 overflow-hidden flex-shrink-0">
           <button
             type="button"
-            onClick={() => setFilter("listingType", "FOR_SALE" as any)}
+            onClick={() => setFilter("listingType", "FOR_SALE")}
             className={cn(
               "px-3 py-2 text-sm font-semibold transition-colors",
               filters.listingType === "FOR_SALE"
@@ -87,7 +89,7 @@ export default function PropertiesMobileHeaderControls() {
           </button>
           <button
             type="button"
-            onClick={() => setFilter("listingType", "TO_LET" as any)}
+            onClick={() => setFilter("listingType", "TO_LET")}
             className={cn(
               "px-3 py-2 text-sm font-semibold transition-colors",
               filters.listingType === "TO_LET"
@@ -139,7 +141,7 @@ export default function PropertiesMobileHeaderControls() {
                     key={opt.value}
                     type="button"
                     onClick={() => {
-                      setFilter("propertyType", opt.value as any);
+                      setFilter("propertyType", opt.value);
                       setPropertyTypeOpen(false);
                     }}
                     className={cn(
@@ -195,7 +197,7 @@ export default function PropertiesMobileHeaderControls() {
               onChange={(e) =>
                 setFilter("minPrice", e.target.value === "" ? "" : Number(e.target.value))
               }
-              options={PRICE_MIN_OPTIONS as any}
+              options={PRICE_MIN_OPTIONS as unknown as SelectOption[]}
               className="bg-white/5 text-white border-gray-700"
             />
             <Select
@@ -203,7 +205,7 @@ export default function PropertiesMobileHeaderControls() {
               onChange={(e) =>
                 setFilter("maxPrice", e.target.value === "" ? "" : Number(e.target.value))
               }
-              options={PRICE_MAX_OPTIONS as any}
+              options={PRICE_MAX_OPTIONS as unknown as SelectOption[]}
               className="bg-white/5 text-white border-gray-700"
             />
             <Select
@@ -211,7 +213,7 @@ export default function PropertiesMobileHeaderControls() {
               onChange={(e) =>
                 setFilter("bedrooms", e.target.value === "" ? "" : Number(e.target.value))
               }
-              options={BEDROOM_OPTIONS as any}
+              options={BEDROOM_OPTIONS as unknown as SelectOption[]}
               className="bg-white/5 text-white border-gray-700 col-span-2"
             />
           </div>

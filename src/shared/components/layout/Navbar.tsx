@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Menu, X, LogOut, LayoutDashboard,
   ListPlus, Home, ChevronDown, Heart,
-  MessageSquare, Settings,
+  MessageSquare, Settings, Bell,
   Phone, User,
 } from "lucide-react";
 import { useAuthStore } from "@/shared/store/auth.store";
@@ -73,6 +73,9 @@ export default function Navbar() {
   const isUser     = user?.role === "USER";
   const isAdmin    = user?.role === "ADMIN";
   const isOwner    = role === "OWNER";
+  const roleLabel  = user?.role
+    ? user.role.charAt(0).toUpperCase() + user.role.slice(1).toLowerCase()
+    : "";
   const showPropertiesHeader = pathname === "/properties";
   const showMobileDropdown = dropdownOpen && isLoggedIn && !!user;
   const useMapBounds = usePropertyStore((s) => s.useMapBounds);
@@ -119,7 +122,7 @@ export default function Navbar() {
                   <div className="px-4 py-3 border-b border-gray-100">
                     <p className="text-xs text-gray-400 truncate">{user.email}</p>
                     <p className="text-xs font-medium text-gray-700 mt-0.5 capitalize">
-                      {user.role.toLowerCase()}
+                      {roleLabel}
                     </p>
                   </div>
 
@@ -175,7 +178,7 @@ export default function Navbar() {
                           onClick={() => setDropdownOpen(false)}
                         >
                           <Heart size={14} className="text-gray-400" />
-                          Saved properties
+                          Saved Properties
                           {savedCount > 0 && (
                             <span className="ml-auto text-xs bg-red-100 text-red-600 font-medium px-1.5 py-0.5 rounded-full">
                               {savedCount}
@@ -183,12 +186,20 @@ export default function Navbar() {
                           )}
                         </Link>
                         <Link
+                          href="/alerts"
+                          className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                          onClick={() => setDropdownOpen(false)}
+                        >
+                          <Bell size={14} className="text-gray-400" />
+                          Property Alerts
+                        </Link>
+                        <Link
                           href="/my-enquiries"
                           className="flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
                           onClick={() => setDropdownOpen(false)}
                         >
                           <MessageSquare size={14} className="text-gray-400" />
-                          My enquiries
+                          My Enquiries
                         </Link>
                         <Link
                           href="/account"
@@ -196,7 +207,7 @@ export default function Navbar() {
                           onClick={() => setDropdownOpen(false)}
                         >
                           <Settings size={14} className="text-gray-400" />
-                          Account settings
+                          Account
                         </Link>
                       </>
                     )}
@@ -549,8 +560,9 @@ export default function Navbar() {
               )}
               {isUser && (
                 <>
-                  <Link href="/saved"        className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white"><Heart         size={15} strokeWidth={1.75} />Saved</Link>
-                  <Link href="/my-enquiries" className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white"><MessageSquare size={15} strokeWidth={1.75} />My enquiries</Link>
+                  <Link href="/saved"        className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white"><Heart         size={15} strokeWidth={1.75} />Saved Properties</Link>
+                  <Link href="/my-enquiries" className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white"><MessageSquare size={15} strokeWidth={1.75} />My Enquiries</Link>
+                  <Link href="/alerts"       className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white"><Bell           size={15} strokeWidth={1.75} />Property Alerts</Link>
                   <Link href="/account"      className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:text-white"><Settings      size={15} strokeWidth={1.75} />Account</Link>
                 </>
               )}

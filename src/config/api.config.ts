@@ -15,6 +15,7 @@ export const API = {
     login:          () => `${BASE()}/auth/login`,
     refresh:        () => `${BASE()}/auth/refresh`,
     logout:         () => `${BASE()}/auth/logout`,
+    me:              () => `${BASE()}/auth/me`,
     forgotPassword: () => `${BASE()}/auth/forgot-password`,
     resetPassword:  () => `${BASE()}/auth/reset-password`,
   },
@@ -91,10 +92,11 @@ export const API = {
   // ── Locations (cascade: countries → provinces → cities → suburbs) ─────────
   locations: {
     countries: ()           => `${BASE()}/locations/countries`,
-    provinces: ()           => `${BASE()}/locations/provinces`,
-    cities:    ()           => `${BASE()}/locations/cities`,
-    suburbs:   ()           => `${BASE()}/locations/suburbs`,
-    search:    ()           => `${BASE()}/locations/search`,
+    provinces: (countryId: string) => `${BASE()}/locations/countries/${countryId}/provinces`,
+    cities:    (provinceId: string) => `${BASE()}/locations/provinces/${provinceId}/cities`,
+    suburbs:   (cityId: string) => `${BASE()}/locations/cities/${cityId}/suburbs`,
+    suburbsSearch: () => `${BASE()}/locations/suburbs/search`,
+    citiesSearch:  () => `${BASE()}/locations/cities/search`,
   },
 
   // ── Favourites (server-side) ──────────────────────────────────────────────

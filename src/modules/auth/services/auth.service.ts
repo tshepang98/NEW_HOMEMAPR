@@ -26,7 +26,7 @@ export async function logout() {
 }
 
 export async function getMe() {
-  return apiClient(API.users.me(), {
+  return apiClient(API.auth.me(), {
     method: "GET",
     auth:   true,
   });
